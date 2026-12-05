@@ -18,24 +18,24 @@ export function GMeter({ size = 200, compact = false }: { size?: number; compact
     trail.current.push({ x, y });
     if (trail.current.length > 40) trail.current.shift();
   }, [x, y]);
-  const color = g.total > 1 ? '#ff2a1f' : g.total > 0.5 ? '#f59e0b' : '#22c55e';
+  const color = g.total > 1 ? 'var(--bad)' : g.total > 0.5 ? 'var(--warn)' : 'var(--good)';
 
   return (
     <div className="gmeter" style={{ width: '100%', maxWidth: size }}>
       <div style={{ position: 'relative' }}>
         <svg viewBox="0 0 200 200" width="100%" role="img" aria-label={`G-force ${g.total.toFixed(2)} g`}>
-          <circle cx="100" cy="100" r={r} fill="#0e0e10" stroke="#2c2c32" strokeWidth="2" />
-          {[0.5, 1].map((v) => <circle key={v} cx="100" cy="100" r={(v / maxG) * r} fill="none" stroke="#26262b" strokeDasharray="3 4" />)}
-          <line x1="12" y1="100" x2="188" y2="100" stroke="#26262b" />
-          <line x1="100" y1="12" x2="100" y2="188" stroke="#26262b" />
-          <text x="100" y="24" textAnchor="middle" fontSize="8" fill="#6f737c" fontWeight="700">ACCEL</text>
-          <text x="100" y="182" textAnchor="middle" fontSize="8" fill="#6f737c" fontWeight="700">BRAKE</text>
-          <text x="18" y="97" fontSize="8" fill="#6f737c" fontWeight="700">L</text>
-          <text x="178" y="97" fontSize="8" fill="#6f737c" fontWeight="700">R</text>
-          <text x={100 + (0.5 / maxG) * r + 2} y="96" fontSize="7" fill="#4b4b52">0.5</text>
-          <text x={100 + (1 / maxG) * r + 2} y="96" fontSize="7" fill="#4b4b52">1.0</text>
-          <polyline points={trail.current.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={color} strokeOpacity="0.35" strokeWidth="2" />
-          <circle cx={x} cy={y} r="9" fill={color} stroke="#fff" strokeWidth="2" style={{ filter: `drop-shadow(0 0 6px ${color})`, transition: 'cx .08s linear, cy .08s linear' }} />
+          <circle cx="100" cy="100" r={r} style={{ fill: 'var(--surface-2)', stroke: 'var(--line-strong)' }} strokeWidth="2" />
+          {[0.5, 1].map((v) => <circle key={v} cx="100" cy="100" r={(v / maxG) * r} fill="none" style={{ stroke: 'var(--line-strong)' }} strokeDasharray="3 4" />)}
+          <line x1="12" y1="100" x2="188" y2="100" style={{ stroke: 'var(--line-strong)' }} />
+          <line x1="100" y1="12" x2="100" y2="188" style={{ stroke: 'var(--line-strong)' }} />
+          <text x="100" y="24" textAnchor="middle" fontSize="8" style={{ fill: 'var(--dim)' }} fontWeight="700">ACCEL</text>
+          <text x="100" y="182" textAnchor="middle" fontSize="8" style={{ fill: 'var(--dim)' }} fontWeight="700">BRAKE</text>
+          <text x="18" y="97" fontSize="8" style={{ fill: 'var(--dim)' }} fontWeight="700">L</text>
+          <text x="178" y="97" fontSize="8" style={{ fill: 'var(--dim)' }} fontWeight="700">R</text>
+          <text x={100 + (0.5 / maxG) * r + 2} y="96" fontSize="7" style={{ fill: 'var(--dim)' }}>0.5</text>
+          <text x={100 + (1 / maxG) * r + 2} y="96" fontSize="7" style={{ fill: 'var(--dim)' }}>1.0</text>
+          <polyline points={trail.current.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" style={{ stroke: color }} strokeOpacity="0.35" strokeWidth="2" />
+          <circle cx={x} cy={y} r="9" strokeWidth="2" style={{ fill: color, stroke: 'var(--surface)', filter: `drop-shadow(0 0 6px ${color})`, transition: 'cx .08s linear, cy .08s linear' }} />
         </svg>
         <div className="num" style={{ position: 'absolute', right: 4, bottom: 0, fontWeight: 800, fontSize: compact ? 18 : 22 }}>{g.total.toFixed(2)}<span className="muted" style={{ fontSize: 11 }}> g</span></div>
       </div>

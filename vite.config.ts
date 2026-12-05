@@ -18,12 +18,12 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         registerType: 'prompt',
         injectRegister: false,
-        includeAssets: ['favicon.svg', 'favicon.ico', 'icons/apple-touch-icon.png'],
+        includeAssets: ['favicon.ico', 'logo.webp', 'icons/apple-touch-icon.png'],
         manifest: {
           id: base,
-          name: "Henry's Car Telemetry",
-          short_name: 'HCT',
-          description: "Henry's Car Telemetry - Know Your Car. Measure Its Performance. GPS speed, live drive tracking, traffic, acceleration testing and vehicle garage.",
+          name: "CFD CREW Dragy",
+          short_name: 'Dragy',
+          description: "CFD CREW Dragy - Know Your Car. Measure Its Performance. GPS speed, live drive tracking, traffic, track lap timing and acceleration testing.",
           lang: 'en',
           start_url: base,
           scope: base,
@@ -39,7 +39,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,webmanifest,woff2}'],
+          globPatterns: ['**/*.{js,mjs,css,html,svg,png,webp,ico,webmanifest,woff2}'],
           // MapLibre is a large bundle; allow it into the precache so the app shell works offline.
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallback: 'index.html',

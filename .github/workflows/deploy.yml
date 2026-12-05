@@ -1,4 +1,4 @@
-name: Deploy Henry's Car Telemetry to GitHub Pages
+name: Deploy CFD CREW Dragy to GitHub Pages
 
 on:
   push:

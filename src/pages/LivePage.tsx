@@ -2,15 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LiveMap, type TrafficStatus } from '../components/LiveMap';
 import { Speedometer } from '../components/Speedometer';
-import { GMeter } from '../components/GMeter';
 import { SignalBars } from '../components/GpsStatus';
 import { Banner, Modal, Segmented, Switch, Tile, toast } from '../components/ui';
-import { IconExpand, IconGauge, IconLayers, IconLocate, IconMap, IconPause, IconPlay, IconShrink, IconStop, IconTraffic, IconWarn } from '../components/Icons';
+import { IconExpand, IconLayers, IconLocate, IconMute, IconPause, IconPlay, IconShrink, IconStop, IconTraffic, IconVolume } from '../components/Icons';
 import { SAFETY_TEXT } from '../components/SafetyNotice';
 import { useGps, useSampleFresh, useSignalQuality } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
 import { useTripRecorder } from '../hooks/tripRecorder';
-import { useActiveVehicle, useNow, useOnline } from '../hooks/misc';
+import { useNow, useOnline } from '../hooks/misc';
 import { MAP_STYLES } from '../services/mapStyles';
 import { isTrafficConfigured, trafficFreshness } from '../services/traffic';
 import { releaseWakeLock, requestWakeLock } from '../services/wakeLock';
@@ -24,9 +23,8 @@ export default function LivePage() {
   const gps = useGps();
   const fresh = useSampleFresh();
   const quality = useSignalQuality();
-  const { settings, update, tomtomKey, maptilerKey, trafficProxyUrl } = useSettings();
+  const { settings, update, tomtomKey, maptilerKey, trafficProxyUrl, resolvedTheme } = useSettings();
   const rec = useTripRecorder();
-  const { vehicle } = useActiveVehicle();
   const online = useOnline();
   const now = useNow(5000);
   const navigate = useNavigate();
@@ -95,7 +93,7 @@ export default function LivePage() {
   const unit = settings.speedUnit;
 
   return (
-    <div ref={liveRef} className={`live ${settings.liveLayout === 'telemetry' ? 'telemetry' : ''} ${fullscreen ? 'fullscreen' : ''}`}>
+    <div ref={liveRef} className={`live ${fullscreen ? 'fullscreen' : ''}`}>
       <section className="live-map" aria-label="Map">
         <LiveMap
           position={position}
@@ -104,6 +102,7 @@ export default function LivePage() {
           follow={follow}
           onFollowChange={setFollow}
           mapStyle={settings.mapStyle}
+          theme={resolvedTheme}
           maptilerKey={maptilerKey}
           traffic={{ ...trafficCfg, enabled: settings.trafficEnabled, incidents: settings.trafficIncidents, refreshS: settings.trafficRefreshS, online }}
           onTrafficStatus={setTraffic}
@@ -111,16 +110,9 @@ export default function LivePage() {
           recenterSignal={recenter}
         />
         <div className="map-overlay-tl">
-          <div className="speed-badge" aria-label="Current GPS speed">
-            <div className="v num">{speedForDisplay == null ? '--' : Math.round(speedFromMs(speedForDisplay, unit))}</div>
-            <div className="u">{speedLabel(unit)} · GPS</div>
-          </div>
-          <TrafficChip freshness={freshness} lastSuccess={traffic.lastSuccess} now={now} />
           {rec.state === 'recording' && <span className="status-pill"><span className="dot red pulse" />REC {fmtDuration(rec.stats.durationS)}</span>}
           {rec.state === 'paused' && <span className="status-pill"><span className="dot amber" />PAUSED</span>}
-          <button className="status-pill" style={{ cursor: 'pointer', color: 'inherit' }} onClick={() => { const on = !settings.novaEnabled; update({ novaEnabled: on }); if (!on) novaStop(); toast(on ? 'Nova voice on' : 'Nova muted'); }} aria-pressed={settings.novaEnabled} aria-label="Toggle Nova voice alerts">
-            <span className={`dot ${settings.novaEnabled ? 'red' : ''}`} />NOVA {settings.novaEnabled ? 'ON' : 'MUTED'}
-          </button>
+          <TrafficChip freshness={freshness} lastSuccess={traffic.lastSuccess} now={now} />
         </div>
         <div className="map-overlay-tr">
           <button className="icon-btn" onClick={() => setShowStyles((s) => !s)} aria-label="Map style" aria-expanded={showStyles}><IconLayers /></button>
@@ -128,8 +120,8 @@ export default function LivePage() {
             if (!configured) { toast('Traffic not configured — see Settings › Traffic'); return; }
             update({ trafficEnabled: !settings.trafficEnabled });
           }} aria-label="Toggle traffic overlay" aria-pressed={settings.trafficEnabled}><IconTraffic /></button>
+          <button className={`icon-btn ${settings.novaEnabled ? 'on' : ''}`} onClick={() => { const on = !settings.novaEnabled; update({ novaEnabled: on }); if (!on) novaStop(); toast(on ? 'Nova voice on' : 'Nova muted'); }} aria-pressed={settings.novaEnabled} aria-label="Toggle Nova voice alerts">{settings.novaEnabled ? <IconVolume /> : <IconMute />}</button>
           <button className="icon-btn" onClick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen map'}>{fullscreen ? <IconShrink /> : <IconExpand />}</button>
-          <button className="icon-btn" onClick={() => update({ liveLayout: settings.liveLayout === 'map' ? 'telemetry' : 'map' })} aria-label="Toggle map / telemetry layout">{settings.liveLayout === 'map' ? <IconGauge /> : <IconMap />}</button>
           {showStyles && (
             <div className="popover" style={{ position: 'absolute', right: 52, top: 0 }}>
               <div className="card-title" style={{ margin: 0 }}>Map style</div>
@@ -146,17 +138,16 @@ export default function LivePage() {
             </div>
           )}
         </div>
-        {settings.showGMeter && <div className="map-gmini show-landscape"><GMeter size={130} compact /></div>}
         <div className="map-overlay-br">
           <button className={`icon-btn ${follow ? 'on' : ''}`} onClick={() => { setFollow(true); setRecenter((n) => n + 1); }} aria-label="Recenter and follow"><IconLocate /></button>
         </div>
-        {mapError && <div className="map-overlay-bl" style={{ right: 60 }}><Banner kind="warn">{mapError}</Banner></div>}
+        {mapError && <div className="map-overlay-bl"><Banner kind="warn">{mapError}</Banner></div>}
       </section>
 
       <section className="live-panel" aria-label="Telemetry">
         <GpsGate />
         <div className="live-speedo-wrap">
-          <Speedometer speedMs={speedForDisplay} peakMs={Math.max(sessionMax, rec.stats.maxSpeed)} unit={unit} stale={!fresh} compact={settings.liveLayout === 'map'} />
+          <Speedometer speedMs={speedForDisplay} peakMs={Math.max(sessionMax, rec.stats.maxSpeed)} unit={unit} stale={!fresh} compact />
           <div className="tiles grow" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <Tile label="Max" value={Math.round(speedFromMs(recording || rec.state === 'finished' ? rec.stats.maxSpeed : sessionMax, unit))} unit={speedLabel(unit)} />
             <Tile label="Avg" value={Math.round(speedFromMs(rec.stats.avgSpeed, unit))} unit={speedLabel(unit)} />
@@ -167,7 +158,7 @@ export default function LivePage() {
 
         <div className="live-controls">
           {rec.state === 'idle' && (
-            <button className="btn btn-primary btn-lg" onClick={() => { rec.start(); setSessionMax(0); toast(vehicle ? `Trip started · ${vehicle.nickname || vehicle.model}` : 'Trip started'); }} disabled={gps.status === 'denied' || gps.status === 'unsupported'}>
+            <button className="btn btn-primary btn-lg" onClick={() => { rec.start(); setSessionMax(0); toast('Trip started'); }} disabled={gps.status === 'denied' || gps.status === 'unsupported'}>
               <IconPlay /> START TRIP
             </button>
           )}
@@ -183,15 +174,17 @@ export default function LivePage() {
             <button className="btn btn-primary btn-lg" onClick={() => setShowSummary(true)}>REVIEW & SAVE TRIP</button>
           )}
         </div>
-        {!vehicle && rec.state === 'idle' && <div className="tiny dim center hide-landscape">No vehicle selected — trips will be saved without a vehicle. <Link to="/garage">Choose one</Link></div>}
 
-        <div className="tiles three hide-landscape">
+        <details className="more">
+          <summary>GPS, smoothing &amp; traffic</summary>
+          <div className="more-body">
+        <div className="tiles three">
           <Tile label="Heading" value={gps.markerHeading != null && sample?.heading != null ? `${Math.round(sample.heading)}°` : '--'} sub={headingToCompass(sample?.heading ?? null)} />
           <Tile label="Accuracy" value={sample ? `±${Math.round(sample.accuracy)}` : '--'} unit="m" sub={<span className="row" style={{ gap: 6 }}><SignalBars accuracy={fresh && sample ? sample.accuracy : null} /> {quality}</span>} />
           <Tile label="Fix rate" value={gps.avgIntervalS ? (1 / gps.avgIntervalS).toFixed(1) : '--'} unit="Hz" sub="measured, varies by device" />
         </div>
 
-        <div className="card hide-landscape" style={{ padding: 12 }}>
+        <div>
           <div className="row-between" style={{ marginBottom: 8 }}>
             <div className="card-title" style={{ margin: 0 }}>Speed smoothing</div>
             <div className="row tiny muted">Diagnostics <Switch checked={settings.showDiagnostics} onChange={(v) => update({ showDiagnostics: v })} label="Show diagnostics" /></div>
@@ -215,19 +208,9 @@ export default function LivePage() {
           )}
         </div>
 
-        {settings.showGMeter && (
-          <div className="card hide-landscape" style={{ padding: 12 }}>
-            <div className="row-between" style={{ marginBottom: 6 }}>
-              <div className="card-title" style={{ margin: 0 }}>G-force</div>
-              <button className="btn btn-sm btn-ghost" onClick={() => navigate('/track')}>Track mode</button>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'center' }}><GMeter size={240} /></div>
-          </div>
-        )}
-
         <TrafficPanel freshness={freshness} traffic={traffic} configured={configured} now={now} />
-
-        <div className="banner danger tiny hide-landscape"><IconWarn /><div>{SAFETY_TEXT}</div></div>
+          </div>
+        </details>
       </section>
 
       {showSummary && (
@@ -241,7 +224,7 @@ export default function LivePage() {
             </div>
             <div className="tiny dim">
               Started {rec.startedAt ? fmtTime(rec.startedAt) : '--'} · {rec.stats.sampleCount} GPS samples{rec.stats.gapCount ? ` · ${rec.stats.gapCount} signal gap(s)` : ''}.
-              Average speed = distance ÷ recording time (pauses excluded). {vehicle ? `Vehicle: ${vehicle.nickname || vehicle.model}.` : 'No vehicle selected.'}
+              Average speed = distance ÷ recording time (pauses excluded).
             </div>
             <div className="field">
               <label htmlFor="tripname">Trip name (optional)</label>
@@ -261,7 +244,7 @@ export default function LivePage() {
           <div className="col" style={{ gap: 12 }}>
             <Banner kind="danger"><strong>{SAFETY_TEXT}</strong></Banner>
             <Banner kind="warn">Performance testing is only permitted on closed, legal test tracks. Do not speed or drive dangerously on public roads.</Banner>
-            <p className="small muted">Henry&apos;s Car Telemetry uses your phone&apos;s GPS. Accuracy and update rate depend on your device, sky view and browser. Recording may stop if the screen locks or the browser goes to the background.</p>
+            <p className="small muted">CFD CREW Dragy uses your phone&apos;s GPS. Accuracy and update rate depend on your device, sky view and browser. Recording may stop if the screen locks or the browser goes to the background.</p>
             <button className="btn btn-primary btn-block" onClick={() => update({ safetyAcknowledged: true })}>I understand</button>
           </div>
         </Modal>
@@ -287,14 +270,14 @@ function TrafficPanel({ freshness, traffic, configured, now }: { freshness: Retu
   const { settings } = useSettings();
   if (!configured) {
     return (
-      <div className="card hide-landscape" style={{ padding: 12 }}>
+      <div>
         <div className="card-title">Live traffic</div>
         <p className="small muted">Traffic integration has not been configured. The map works normally without it. Add a TomTom API key in <Link to="/settings/traffic">Settings › Traffic</Link> to show live congestion and incidents.</p>
       </div>
     );
   }
   return (
-    <div className="card hide-landscape" style={{ padding: 12 }}>
+    <div>
       <div className="row-between">
         <div className="card-title" style={{ margin: 0 }}>Live traffic · TomTom</div>
         <Link className="tiny" to="/settings/traffic">Configure</Link>
@@ -302,7 +285,7 @@ function TrafficPanel({ freshness, traffic, configured, now }: { freshness: Retu
       {freshness === 'disabled' && <p className="small muted" style={{ marginTop: 6 }}>Overlay is off. Tap the traffic button on the map to enable.</p>}
       {freshness !== 'disabled' && (<>
         <div className="row wrap" style={{ gap: 10, marginTop: 8 }}>
-          <Legend color="#22c55e" label="Free flow" />
+          <Legend color="#2fbf71" label="Free flow" />
           <Legend color="#f59e0b" label="Moderate" />
           <Legend color="#ef4444" label="Heavy" />
           <Legend color="#7f1d1d" label="Severe" />
@@ -346,7 +329,7 @@ function GpsGate() {
   if (gps.status === 'unsupported') return <Banner kind="danger">This browser does not support GPS location. Use a modern mobile browser such as Chrome (Android) or Safari (iOS).</Banner>;
   if (gps.status === 'denied') return (
     <Banner kind="danger">
-      <strong>Location permission denied.</strong> Henry&apos;s Car Telemetry needs precise location to measure speed. Enable location for this site in your browser settings (iOS: Settings › Safari › Location; Android Chrome: tap the lock icon › Permissions › Location), then reload.
+      <strong>Location permission denied.</strong> CFD CREW Dragy needs precise location to measure speed. Enable location for this site in your browser settings (iOS: Settings › Safari › Location; Android Chrome: tap the lock icon › Permissions › Location), then reload.
       <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => window.location.reload()}>Reload</button></div>
     </Banner>
   );

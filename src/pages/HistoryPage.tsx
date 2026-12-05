@@ -4,14 +4,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
 import { deleteTrip, personalBest } from '../database/repo';
 import { useSettings } from '../hooks/settings';
-import { useVehicles } from '../hooks/misc';
 import { BarChart, XYChart } from '../components/Charts';
 import { Banner, EmptyState, QualityChip, Tile, toast } from '../components/ui';
 import { IconDownload, IconFlag, IconHistory, IconRoute } from '../components/Icons';
 import { BUILT_IN_TESTS } from '../utils/performance';
 import { fmtDate, fmtDateTime, fmtDistance, fmtDuration, fmtSpeed } from '../utils/format';
 import { downloadText, toCsv } from '../utils/csv';
-import { vehicleTitle } from '../utils/vehicleSummary';
 import type { PerformanceRun } from '../types';
 import { Footer } from '../components/Layout';
 
@@ -19,34 +17,30 @@ type Tab = 'trips' | 'runs' | 'analytics';
 
 export default function HistoryPage() {
   const [tab, setTab] = useState<Tab>('trips');
-  const [vehicleFilter, setVehicleFilter] = useState<string>('all');
   const [testFilter, setTestFilter] = useState<string>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const vehicles = useVehicles() ?? [];
   const trips = useLiveQuery(() => db.trips.orderBy('startedAt').reverse().toArray(), []);
   const runs = useLiveQuery(() => db.runs.orderBy('startedAt').reverse().toArray(), []);
   const customDefs = useLiveQuery(() => db.testDefinitions.toArray(), []) ?? [];
   const tests = [...BUILT_IN_TESTS, ...customDefs];
-  const vName = (id: string | null) => (id ? vehicleTitle(vehicles.find((v) => v.id === id)) : 'No vehicle');
 
   const inRange = (ts: number) => {
     if (from && ts < new Date(from + 'T00:00:00').getTime()) return false;
     if (to && ts > new Date(to + 'T23:59:59').getTime()) return false;
     return true;
   };
-  const vMatch = (id: string | null) => vehicleFilter === 'all' || (vehicleFilter === 'none' ? id == null : id === vehicleFilter);
   const drafts = (trips ?? []).filter((t) => t.notes === '__draft__');
-  const fTrips = (trips ?? []).filter((t) => t.notes !== '__draft__' && vMatch(t.vehicleId) && inRange(t.startedAt));
-  const fRuns = (runs ?? []).filter((r) => vMatch(r.vehicleId) && inRange(r.startedAt) && (testFilter === 'all' || r.testId === testFilter));
+  const fTrips = (trips ?? []).filter((t) => t.notes !== '__draft__' && inRange(t.startedAt));
+  const fRuns = (runs ?? []).filter((r) => inRange(r.startedAt) && (testFilter === 'all' || r.testId === testFilter));
 
   const exportRuns = (format: 'csv' | 'json') => {
     if (!fRuns.length) { toast('No runs to export'); return; }
     if (format === 'json') {
-      downloadText(JSON.stringify({ app: "Henry's Car Telemetry", exportedAt: new Date().toISOString(), runs: fRuns }, null, 2), `hct-runs-${Date.now()}.json`, 'application/json');
+      downloadText(JSON.stringify({ app: "CFD CREW Dragy", exportedAt: new Date().toISOString(), runs: fRuns }, null, 2), `dragy-runs-${Date.now()}.json`, 'application/json');
     } else {
       const rows = fRuns.map((r) => ({
-        date: new Date(r.startedAt).toISOString(), vehicle: vName(r.vehicleId), test: r.testName, mode: r.mode, completed: r.result.completed,
+        date: new Date(r.startedAt).toISOString(), test: r.testName, mode: r.mode, completed: r.result.completed,
         elapsed_s: r.result.elapsedS?.toFixed(3) ?? '', start_kmh: r.result.startSpeedKmh?.toFixed(1) ?? '', end_kmh: r.result.endSpeedKmh?.toFixed(1) ?? '',
         distance_m: r.result.distanceM?.toFixed(1) ?? '', trap_kmh: r.result.trapSpeedKmh?.toFixed(1) ?? '', peak_kmh: r.result.peakSpeedKmh?.toFixed(1) ?? '',
         avg_accel_g: r.result.avgAccelMs2 != null ? (r.result.avgAccelMs2 / 9.80665).toFixed(3) : '', peak_accel_g: r.result.peakAccelMs2 != null ? (r.result.peakAccelMs2 / 9.80665).toFixed(3) : '',
@@ -54,13 +48,13 @@ export default function HistoryPage() {
         avg_accuracy_m: r.result.quality.avgAccuracy.toFixed(1), avg_interval_s: r.result.quality.avgIntervalS.toFixed(3), max_gap_s: r.result.quality.maxGapS.toFixed(3),
         samples: r.result.quality.sampleCount, issues: r.result.quality.issues.join(' | '), failure: r.result.failureReason ?? '',
       }));
-      downloadText(toCsv(rows), `hct-runs-${Date.now()}.csv`, 'text/csv');
+      downloadText(toCsv(rows), `dragy-runs-${Date.now()}.csv`, 'text/csv');
     }
   };
   const exportTrips = (format: 'csv' | 'json') => {
     if (!fTrips.length) { toast('No trips to export'); return; }
-    if (format === 'json') downloadText(JSON.stringify({ app: "Henry's Car Telemetry", trips: fTrips }, null, 2), `hct-trips-${Date.now()}.json`, 'application/json');
-    else downloadText(toCsv(fTrips.map((t) => ({ name: t.name, vehicle: vName(t.vehicleId), started: new Date(t.startedAt).toISOString(), ended: new Date(t.endedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1), samples: t.sampleCount, gaps: t.gapCount }))), `hct-trips-${Date.now()}.csv`, 'text/csv');
+    if (format === 'json') downloadText(JSON.stringify({ app: "CFD CREW Dragy", trips: fTrips }, null, 2), `dragy-trips-${Date.now()}.json`, 'application/json');
+    else downloadText(toCsv(fTrips.map((t) => ({ name: t.name, started: new Date(t.startedAt).toISOString(), ended: new Date(t.endedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1), samples: t.sampleCount, gaps: t.gapCount }))), `dragy-trips-${Date.now()}.csv`, 'text/csv');
   };
 
   return (
@@ -73,15 +67,10 @@ export default function HistoryPage() {
         {(['trips', 'runs', 'analytics'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'trips' ? `Trips (${fTrips.length})` : t === 'runs' ? `Runs (${fRuns.length})` : 'Analytics'}</button>)}
       </div>
 
-      <div className="card form-grid" style={{ padding: 12 }}>
-        <div className="field"><label>Vehicle</label>
-          <select className="select" value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)}>
-            <option value="all">All vehicles</option>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleTitle(v)}</option>)}
-            <option value="none">No vehicle</option>
-          </select>
-        </div>
-        <div className="field"><label>Test type</label>
+      <details className="more">
+        <summary>Filters{testFilter !== 'all' || from || to ? ' · on' : ''}</summary>
+        <div className="more-body form-grid">
+        <div className="field full"><label>Test type</label>
           <select className="select" value={testFilter} onChange={(e) => setTestFilter(e.target.value)} disabled={tab === 'trips'}>
             <option value="all">All tests</option>
             {tests.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -89,7 +78,8 @@ export default function HistoryPage() {
         </div>
         <div className="field"><label>From</label><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="field"><label>To</label><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      </div>
+        </div>
+      </details>
 
       {drafts.length > 0 && tab === 'trips' && (
         <Banner kind="warn">
@@ -104,17 +94,17 @@ export default function HistoryPage() {
         </Banner>
       )}
 
-      {tab === 'trips' && <TripsList trips={fTrips} vName={vName} onExport={exportTrips} />}
-      {tab === 'runs' && <RunsList runs={fRuns} vName={vName} onExport={exportRuns} />}
-      {tab === 'analytics' && <Analytics runs={fRuns} testFilter={testFilter} tests={tests} vName={vName} />}
+      {tab === 'trips' && <TripsList trips={fTrips} onExport={exportTrips} />}
+      {tab === 'runs' && <RunsList runs={fRuns} onExport={exportRuns} />}
+      {tab === 'analytics' && <Analytics runs={fRuns} testFilter={testFilter} tests={tests} />}
       <Footer />
     </div>
   );
 }
 
-function TripsList({ trips, vName, onExport }: { trips: import('../types').Trip[]; vName: (id: string | null) => string; onExport: (f: 'csv' | 'json') => void }) {
+function TripsList({ trips, onExport }: { trips: import('../types').Trip[]; onExport: (f: 'csv' | 'json') => void }) {
   const { settings } = useSettings();
-  if (!trips.length) return <EmptyState icon={<IconRoute />} title="No trips yet" action={<Link className="btn btn-primary" to="/live">Go to LIVE</Link>}>Tap START TRIP on the LIVE screen to record distance, time, average and maximum speed with your route.</EmptyState>;
+  if (!trips.length) return <EmptyState icon={<IconRoute />} title="No trips yet" action={<Link className="btn btn-primary" to="/live">Go to Live</Link>}>Tap START TRIP on the Live screen to record distance, time, average and maximum speed with your route.</EmptyState>;
   const total = trips.reduce((s, t) => s + t.distanceM, 0);
   const time = trips.reduce((s, t) => s + t.durationS, 0);
   return (
@@ -131,7 +121,7 @@ function TripsList({ trips, vName, onExport }: { trips: import('../types').Trip[
             <IconRoute width={22} height={22} className="red" />
             <div className="grow">
               <div className="li-title">{t.name}</div>
-              <div className="li-sub">{fmtDateTime(t.startedAt)} · {vName(t.vehicleId)}</div>
+              <div className="li-sub">{fmtDateTime(t.startedAt)}</div>
               <div className="li-sub num">{fmtDuration(t.durationS)} · avg {fmtSpeed(t.avgSpeed, settings.speedUnit)} · max {fmtSpeed(t.maxSpeed, settings.speedUnit)}</div>
             </div>
             <div className="li-right num" style={{ fontWeight: 800 }}>{fmtDistance(t.distanceM, settings.distanceUnit)}</div>
@@ -142,7 +132,7 @@ function TripsList({ trips, vName, onExport }: { trips: import('../types').Trip[
   );
 }
 
-function RunsList({ runs, vName, onExport }: { runs: PerformanceRun[]; vName: (id: string | null) => string; onExport: (f: 'csv' | 'json') => void }) {
+function RunsList({ runs, onExport }: { runs: PerformanceRun[]; onExport: (f: 'csv' | 'json') => void }) {
   const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
   if (!runs.length) return <EmptyState icon={<IconFlag />} title="No performance runs" action={<Link className="btn btn-primary" to="/performance">Run a test</Link>}>Arm a test on a closed, legal track to record your first run.</EmptyState>;
@@ -155,16 +145,16 @@ function RunsList({ runs, vName, onExport }: { runs: PerformanceRun[]; vName: (i
         <div className="grow" />
         <button className="btn btn-sm btn-primary" disabled={selected.length < 2} onClick={() => navigate(`/history/compare?ids=${selected.join(',')}`)}>Compare ({selected.length})</button>
       </div>
-      <div className="tiny dim">Tick up to 6 runs to compare (any vehicle).</div>
+      <div className="tiny dim">Tick up to 6 runs to compare.</div>
       <div className="list">
         {runs.map((r) => {
-          const pb = personalBest(runs, r.vehicleId, r.testId);
+          const pb = personalBest(runs, r.testId);
           return (
             <div key={r.id} className="list-item">
               <input type="checkbox" checked={selected.includes(r.id)} onChange={() => toggle(r.id)} aria-label="Select for comparison" style={{ width: 20, height: 20, accentColor: 'var(--red)' }} />
               <Link to={`/history/run/${r.id}`} className="grow" style={{ textDecoration: 'none', color: 'inherit', minWidth: 0 }}>
                 <div className="li-title">{r.testName} {pb?.id === r.id && <span className="pb-badge" style={{ marginLeft: 6 }}>PB</span>}</div>
-                <div className="li-sub">{fmtDateTime(r.startedAt)} · {vName(r.vehicleId)} · {r.mode}</div>
+                <div className="li-sub">{fmtDateTime(r.startedAt)} · {r.mode}</div>
                 <div style={{ marginTop: 4 }}><QualityChip grade={r.result.quality.grade} /></div>
               </Link>
               <div className="li-right num" style={{ fontWeight: 800, fontSize: 18 }}>{r.result.completed && r.result.elapsedS != null ? `${r.result.elapsedS.toFixed(2)}s` : '—'}</div>
@@ -176,7 +166,7 @@ function RunsList({ runs, vName, onExport }: { runs: PerformanceRun[]; vName: (i
   );
 }
 
-function Analytics({ runs, testFilter, tests, vName }: { runs: PerformanceRun[]; testFilter: string; tests: import('../types').TestDefinition[]; vName: (id: string | null) => string }) {
+function Analytics({ runs, testFilter, tests }: { runs: PerformanceRun[]; testFilter: string; tests: import('../types').TestDefinition[] }) {
   const { settings } = useSettings();
   const testId = testFilter === 'all' ? (runs.find((r) => r.result.completed)?.testId ?? '0-100') : testFilter;
   const test = tests.find((t) => t.id === testId);
@@ -188,8 +178,6 @@ function Analytics({ runs, testFilter, tests, vName }: { runs: PerformanceRun[];
   const bestIdx = times.indexOf(best);
   const bestAccel = Math.max(...done.map((r) => r.result.avgAccelMs2 ?? 0));
   const traps = done.map((r) => r.result.trapSpeedKmh ?? 0);
-  const byVehicle = new Map<string, number[]>();
-  for (const r of done) { const k = vName(r.vehicleId); byVehicle.set(k, [...(byVehicle.get(k) ?? []), r.result.elapsedS!]); }
   const last = times[times.length - 1];
   const prev = times.length > 1 ? times[times.length - 2] : null;
   return (
@@ -203,18 +191,12 @@ function Analytics({ runs, testFilter, tests, vName }: { runs: PerformanceRun[];
       </div>
       <div className="card">
         <div className="card-title">Performance trend</div>
-        <XYChart series={[{ label: 'Elapsed time', points: done.map((r, i) => ({ x: i + 1, y: r.result.elapsedS! })) }, { label: 'Personal best', points: done.map((_, i) => ({ x: i + 1, y: Math.min(...times.slice(0, i + 1)) })), dashed: true, color: '#f5f6f7' }]} xLabel="run #" yLabel="s" />
+        <XYChart series={[{ label: 'Elapsed time', points: done.map((r, i) => ({ x: i + 1, y: r.result.elapsedS! })) }, { label: 'Personal best', points: done.map((_, i) => ({ x: i + 1, y: Math.min(...times.slice(0, i + 1)) })), dashed: true }]} xLabel="run #" yLabel="s" />
       </div>
       <div className="card">
         <div className="card-title">Runs by date</div>
         <BarChart labels={done.map((r) => fmtDate(r.startedAt))} values={times} yLabel="s" highlight={bestIdx} />
       </div>
-      {byVehicle.size > 1 && (
-        <div className="card">
-          <div className="card-title">Best by vehicle</div>
-          <BarChart labels={[...byVehicle.keys()]} values={[...byVehicle.values()].map((v) => Math.min(...v))} yLabel="s" />
-        </div>
-      )}
     </>
   );
 }

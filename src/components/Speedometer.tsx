@@ -73,10 +73,10 @@ export function Speedometer({ speedMs, peakMs, unit, stale, compact, showPeak = 
     const isMajor = v % major === 0;
     const [x1, y1] = polar(cx, cy, r - 12, deg);
     const [x2, y2] = polar(cx, cy, r - (isMajor ? 22 : 17), deg);
-    ticks.push(<line key={`t${v}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke={v >= max * 0.75 ? '#e10600' : '#6f737c'} strokeWidth={isMajor ? 2 : 1} />);
+    ticks.push(<line key={`t${v}`} x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: v >= max * 0.75 ? 'var(--gauge-hot)' : 'var(--gauge-tick)' }} strokeWidth={isMajor ? 2 : 1} />);
     if (isMajor && !compact) {
       const [tx, ty] = polar(cx, cy, r - 33, deg);
-      ticks.push(<text key={`l${v}`} x={tx} y={ty} fill="#6f737c" fontSize="8" fontWeight="700" textAnchor="middle" dominantBaseline="middle">{v}</text>);
+      ticks.push(<text key={`l${v}`} x={tx} y={ty} style={{ fill: 'var(--gauge-tick)' }} fontSize="8" fontWeight="700" textAnchor="middle" dominantBaseline="middle">{v}</text>);
     }
   }
   const [px, py] = polar(cx, cy, r, START + peakFrac * SWEEP);
@@ -86,16 +86,16 @@ export function Speedometer({ speedMs, peakMs, unit, stale, compact, showPeak = 
       <svg viewBox="0 0 200 200" role="img" aria-label={`Speed ${display} ${speedLabel(unit)}`}>
         <defs>
           <linearGradient id="spdg" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#7a0300" />
-            <stop offset="1" stopColor="#ff2a1f" />
+            <stop offset="0" style={{ stopColor: 'var(--gauge-a)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--gauge-b)' }} />
           </linearGradient>
         </defs>
-        <path d={arc(cx, cy, r, START, START + SWEEP)} stroke="#1f1f23" strokeWidth="10" fill="none" strokeLinecap="round" />
+        <path d={arc(cx, cy, r, START, START + SWEEP)} style={{ stroke: 'var(--gauge-track)' }} strokeWidth="10" fill="none" strokeLinecap="round" />
         {frac > 0.001 && (
-          <path d={arc(cx, cy, r, START, START + frac * SWEEP)} stroke="url(#spdg)" strokeWidth="10" fill="none" strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 6px rgba(225,6,0,.6))' }} />
+          <path d={arc(cx, cy, r, START, START + frac * SWEEP)} stroke="url(#spdg)" strokeWidth="10" fill="none" strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 5px var(--accent-glow))' }} />
         )}
         {ticks}
-        {showPeak && peak > 0 && <circle cx={px} cy={py} r="4" fill="#fff" stroke="#e10600" strokeWidth="2"><title>Peak</title></circle>}
+        {showPeak && peak > 0 && <circle cx={px} cy={py} r="4" style={{ fill: 'var(--bg)', stroke: 'var(--text)' }} strokeWidth="2"><title>Peak</title></circle>}
       </svg>
       <div className="speedo-readout">
         <div className="speedo-value num">{display}</div>

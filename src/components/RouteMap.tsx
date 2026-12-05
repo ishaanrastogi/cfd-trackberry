@@ -12,14 +12,14 @@ export interface RoutePoint { lat: number; lon: number; speed: number; segment?:
 /** Recorded route, coloured by recorded speed (m/s). */
 export function RouteMap({ points, height = 260 }: { points: RoutePoint[]; height?: number }) {
   const host = useRef<HTMLDivElement>(null);
-  const { settings, maptilerKey } = useSettings();
+  const { settings, maptilerKey, resolvedTheme } = useSettings();
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!host.current || points.length < 1) return;
     let map: MLMap;
     try {
-      map = new maplibregl.Map({ container: host.current, style: styleUrl(settings.mapStyle, maptilerKey), center: [points[0].lon, points[0].lat], zoom: 13, attributionControl: { compact: true }, dragRotate: false });
+      map = new maplibregl.Map({ container: host.current, style: styleUrl(settings.mapStyle, maptilerKey, resolvedTheme), center: [points[0].lon, points[0].lat], zoom: 13, attributionControl: { compact: true }, dragRotate: false });
     } catch (e) {
       setErr(`Map unavailable: ${(e as Error).message}`);
       return;
@@ -35,18 +35,18 @@ export function RouteMap({ points, height = 260 }: { points: RoutePoint[]; heigh
       map.addSource('r', { type: 'geojson', data: { type: 'FeatureCollection', features } });
       map.addLayer({ id: 'r', type: 'line', source: 'r', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
         'line-width': 4,
-        'line-color': ['interpolate', ['linear'], ['get', 'v'], 0, '#38bdf8', 0.5, '#f59e0b', 1, '#ff2a1f'],
+        'line-color': ['interpolate', ['linear'], ['get', 'v'], 0, '#38bdf8', 0.5, '#f5b83d', 1, '#ff5a1f'],
       } });
       const s = points[0], e = points[points.length - 1];
-      new maplibregl.Marker({ color: '#22c55e' }).setLngLat([s.lon, s.lat]).addTo(map);
-      new maplibregl.Marker({ color: '#e10600' }).setLngLat([e.lon, e.lat]).addTo(map);
+      new maplibregl.Marker({ color: '#2dd4a3' }).setLngLat([s.lon, s.lat]).addTo(map);
+      new maplibregl.Marker({ color: '#ff5a1f' }).setLngLat([e.lon, e.lat]).addTo(map);
       const b = new maplibregl.LngLatBounds();
       points.forEach((p) => b.extend([p.lon, p.lat]));
       map.fitBounds(b, { padding: 40, duration: 0, maxZoom: 17 });
     });
     map.on('error', (ev: maplibregl.ErrorEvent & { sourceId?: string }) => { if (!ev.sourceId) setErr('Map tiles could not be loaded (offline?). Route data is still saved.'); });
     return () => map.remove();
-  }, [points, settings.mapStyle, maptilerKey]);
+  }, [points, settings.mapStyle, maptilerKey, resolvedTheme]);
 
   if (!points.length) return <div className="card muted small">No GPS points recorded.</div>;
   return (

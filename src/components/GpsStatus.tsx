@@ -14,7 +14,7 @@ export function GpsStatusPill() {
     <span className="status-pill" title="GPS status">
       <span className={`dot ${dot} ${pulse ? 'pulse' : ''}`} />
       {LABEL[status]}
-      {status === 'active' && sample && <span className="num muted">±{Math.round(sample.accuracy)} m · {q}</span>}
+      {status === 'active' && sample && <span className="num muted">±{Math.round(sample.accuracy)} m</span>}
     </span>
   );
 }
@@ -24,7 +24,7 @@ export function SignalBars({ accuracy }: { accuracy: number | null }) {
   return (
     <svg width="22" height="16" viewBox="0 0 22 16" aria-label={`Signal level ${level} of 4`}>
       {[0, 1, 2, 3].map((i) => (
-        <rect key={i} x={i * 6} y={12 - i * 4} width="4" height={4 + i * 4} rx="1" fill={i < level ? (level >= 3 ? '#22c55e' : level === 2 ? '#f59e0b' : '#ff2a1f') : '#34343a'} />
+        <rect key={i} x={i * 6} y={12 - i * 4} width="4" height={4 + i * 4} rx="1" style={{ fill: i < level ? (level >= 3 ? 'var(--good)' : level === 2 ? 'var(--warn)' : 'var(--bad)') : 'var(--line-strong)' }} />
       ))}
     </svg>
   );

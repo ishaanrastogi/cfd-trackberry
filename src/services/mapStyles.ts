@@ -1,5 +1,5 @@
 import type { StyleSpecification } from 'maplibre-gl';
-import type { MapStyleId } from '../types';
+import type { MapStyleId, ResolvedTheme } from '../types';
 
 /**
  * Map tile providers
@@ -20,13 +20,15 @@ export interface MapStyleOption {
 }
 
 export const MAP_STYLES: MapStyleOption[] = [
+  { id: 'auto', label: 'Auto', requiresKey: false, description: 'Matches the app theme (dark or light)' },
   { id: 'dark', label: 'Dark', requiresKey: false, description: 'Premium dark map (OpenFreeMap)' },
   { id: 'standard', label: 'Street', requiresKey: false, description: 'Standard street map (OpenFreeMap Liberty)' },
   { id: 'satellite', label: 'Satellite', requiresKey: true, description: 'Satellite hybrid (MapTiler key required)' },
 ];
 
-export function styleUrl(id: MapStyleId, maptilerKey: string): string | StyleSpecification {
-  switch (id) {
+export function styleUrl(id: MapStyleId, maptilerKey: string, theme: ResolvedTheme = 'dark'): string | StyleSpecification {
+  const resolved = id === 'auto' ? (theme === 'light' ? 'standard' : 'dark') : id;
+  switch (resolved) {
     case 'standard':
       return 'https://tiles.openfreemap.org/styles/liberty';
     case 'satellite':

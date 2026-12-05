@@ -13,7 +13,7 @@ import { alertEvent } from '../services/alerts';
 import { MAP_STYLES } from '../services/mapStyles';
 import { APP_NAME, APP_TAGLINE, APP_VERSION, ENV } from '../services/config';
 import { SMOOTHING_LABEL, SMOOTHING_TAU } from '../utils/filters';
-import type { MapStyleId, SmoothingMode } from '../types';
+import type { MapStyleId, SmoothingMode, ThemeMode } from '../types';
 import { Footer } from '../components/Layout';
 import { NovaSettings } from '../components/NovaSettings';
 
@@ -40,7 +40,7 @@ export default function SettingsPage() {
 
   const doBackup = async () => {
     const b = await createBackup();
-    downloadText(JSON.stringify(b), `henrys-car-telemetry-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    downloadText(JSON.stringify(b), `cfd-crew-dragy-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
     toast('Backup downloaded');
   };
   const doRestore = async (f: File) => {
@@ -49,17 +49,15 @@ export default function SettingsPage() {
       const res = await restoreBackup(json, restoreMode);
       const row = await db.settings.get('app');
       if (row?.value) update({ ...(row.value as object) });
-      toast(`Restored ${res.vehicles} vehicles, ${res.trips} trips, ${res.runs} runs`);
+      toast(`Restored ${res.trips} trips and ${res.runs} runs`);
     } catch (e) {
       toast(`Restore failed: ${(e as Error).message}`);
     }
   };
   const exportAllCsv = async () => {
-    const [vehicles, trips, runs] = await Promise.all([db.vehicles.toArray(), db.trips.toArray(), db.runs.toArray()]);
-    const vn = (id: string | null) => vehicles.find((v) => v.id === id)?.nickname ?? '';
-    downloadText(toCsv(vehicles.map((v) => ({ id: v.id, nickname: v.nickname, make: v.make, model: v.model, variant: v.variant, year: v.year ?? '', condition: v.condition, mod_profile: v.modProfile, engine_code: v.engineCode, transmission: v.transmission }))), 'hct-vehicles.csv', 'text/csv');
-    downloadText(toCsv(trips.filter((t) => t.notes !== '__draft__').map((t) => ({ id: t.id, vehicle: vn(t.vehicleId), name: t.name, started: new Date(t.startedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1) }))), 'hct-trips.csv', 'text/csv');
-    downloadText(toCsv(runs.map((r) => ({ id: r.id, vehicle: vn(r.vehicleId), test: r.testName, date: new Date(r.startedAt).toISOString(), completed: r.result.completed, elapsed_s: r.result.elapsedS ?? '', trap_kmh: r.result.trapSpeedKmh ?? '', quality: r.result.quality.grade }))), 'hct-runs.csv', 'text/csv');
+    const [trips, runs] = await Promise.all([db.trips.toArray(), db.runs.toArray()]);
+    downloadText(toCsv(trips.filter((t) => t.notes !== '__draft__').map((t) => ({ id: t.id, name: t.name, started: new Date(t.startedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1) }))), 'dragy-trips.csv', 'text/csv');
+    downloadText(toCsv(runs.map((r) => ({ id: r.id, test: r.testName, date: new Date(r.startedAt).toISOString(), completed: r.result.completed, elapsed_s: r.result.elapsedS ?? '', trap_kmh: r.result.trapSpeedKmh ?? '', quality: r.result.quality.grade }))), 'dragy-runs.csv', 'text/csv');
     toast('CSV files downloaded');
   };
 
@@ -68,6 +66,11 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <div><h1 className="page-title">Settings</h1><div className="page-sub">{APP_NAME}</div></div>
+
+      <div className="card">
+        <div className="card-title">Appearance</div>
+        <Row t="Theme" d="System follows your phone's light or dark mode."><div style={{ width: 220 }}><Segmented<ThemeMode> ariaLabel="Theme" value={s.theme} onChange={(v) => update({ theme: v })} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div></Row>
+      </div>
 
       <div className="card">
         <div className="card-title">Units</div>
@@ -88,8 +91,7 @@ export default function SettingsPage() {
           <div className="help">Fixes with worse reported accuracy are rejected.</div>
         </div>
         <Row t="Keep screen awake" d="Uses the Screen Wake Lock API where supported."><Switch checked={s.keepScreenAwake} onChange={(v) => update({ keepScreenAwake: v })} label="Keep screen awake" /></Row>
-        <Row t="G-force meter" d="Show the G-meter on LIVE and in Track mode."><Switch checked={s.showGMeter} onChange={(v) => update({ showGMeter: v })} label="G-force meter" /></Row>
-        <Row t="Show diagnostics" d="Raw / filtered speed, coordinates and rejection info on LIVE."><Switch checked={s.showDiagnostics} onChange={(v) => update({ showDiagnostics: v })} label="Diagnostics" /></Row>
+        <Row t="Show diagnostics" d="Raw and filtered speed, coordinates and rejection info on Live."><Switch checked={s.showDiagnostics} onChange={(v) => update({ showDiagnostics: v })} label="Diagnostics" /></Row>
       </div>
 
       <NovaSettings />
@@ -123,10 +125,6 @@ export default function SettingsPage() {
         <Link to="/settings/traffic" className="list-item"><IconTraffic width={20} height={20} className="red" /><div className="grow"><div className="li-title">Traffic provider</div><div className="li-sub">TomTom key, overlay, incidents, refresh interval</div></div><IconChevron width={18} height={18} /></Link>
       </div>
 
-      <div className="card">
-        <div className="card-title">Appearance</div>
-        <Row t="Theme"><div style={{ width: 180 }}><Segmented ariaLabel="Theme" value={s.theme} onChange={(v) => update({ theme: v })} options={[{ value: 'dark', label: 'Carbon' }, { value: 'midnight', label: 'Midnight' }]} /></div></Row>
-      </div>
 
       <div className="card">
         <div className="card-title">Data backup & restore</div>
@@ -141,7 +139,7 @@ export default function SettingsPage() {
             <button className="btn grow" onClick={() => fileRef.current?.click()}><IconUpload /> Restore backup</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doRestore(f); e.target.value = ''; }} />
           </div>
-          <button className="btn btn-block" onClick={exportAllCsv}><IconDownload /> Export CSV (vehicles, trips, runs)</button>
+          <button className="btn btn-block" onClick={exportAllCsv}><IconDownload /> Export CSV (trips and runs)</button>
           {storage && <div className="tiny dim">Storage used {mb(storage.usage)} of {mb(storage.quota)} · persistent: {storage.persisted ? 'yes' : 'no'} {!storage.persisted && <button className="btn btn-sm btn-ghost" onClick={async () => { const ok = await requestPersistentStorage(); toast(ok ? 'Persistent storage granted' : 'Browser declined persistent storage'); setStorage((x) => ({ ...x, persisted: !!ok })); }}>Request</button>}</div>}
           <button className="btn btn-danger btn-block" onClick={() => setConfirmDelete(true)}><IconTrash /> Delete all data</button>
         </div>
@@ -150,37 +148,42 @@ export default function SettingsPage() {
       <div className="card">
         <div className="card-title">Install app</div>
         {install.installed ? <p className="small muted">Installed — running as an app.</p>
-          : install.canPrompt ? <button className="btn btn-primary btn-block" onClick={() => void install.prompt()}>Install Henry&apos;s Car Telemetry</button>
+          : install.canPrompt ? <button className="btn btn-primary btn-block" onClick={() => void install.prompt()}>Install CFD CREW Dragy</button>
           : install.isIos ? <p className="small muted">On iPhone/iPad: open in Safari, tap Share, then “Add to Home Screen”.</p>
           : <p className="small muted">Use your browser menu’s “Install app” / “Add to Home screen”. After installation the interface loads offline.</p>}
       </div>
 
-      <div className="card">
-        <div className="card-title">Privacy</div>
-        <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-          <li>No account, no analytics, no tracking. Your location history never leaves this device unless you export it.</li>
-          <li>Map tiles are requested from the map provider for the area you view (this reveals the approximate map area to the provider, as with any web map).</li>
-          <li>When traffic is enabled, tile and incident requests for the visible map area are sent to TomTom (or your proxy).</li>
-          <li>API keys you enter are stored only in this browser.</li>
-        </ul>
-      </div>
+      <details className="more">
+        <summary>Privacy, accuracy &amp; safety</summary>
+        <div className="more-body">
+          <div className="col" style={{ gap: 6 }}>
+            <div className="card-title" style={{ margin: 0 }}>Privacy</div>
+            <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+              <li>No account, no analytics, no tracking. Your location history never leaves this device unless you export it.</li>
+              <li>Map tiles are requested from the map provider for the area you view (this reveals the approximate map area to the provider, as with any web map).</li>
+              <li>When traffic is enabled, tile and incident requests for the visible map area are sent to TomTom (or your proxy).</li>
+              <li>API keys you enter are stored only in this browser.</li>
+            </ul>
+          </div>
 
-      <div className="card">
-        <div className="card-title">Measurement limitations</div>
-        <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-          <li>{GPS_DISCLAIMER}</li>
-          <li>Phone GPS usually updates about once per second (some devices faster); the rate is controlled by the device and browser and is not guaranteed.</li>
-          <li>Accuracy degrades near tall buildings, tunnels, trees and under bridges. Runs with gaps or poor accuracy are flagged.</li>
-          <li>Mobile browsers may pause GPS when the screen locks or the browser is in the background. Keep the app in the foreground while recording.</li>
-          <li>Live traffic and maps need an internet connection; GPS can work without mobile data if the device gets satellite fixes.</li>
-        </ul>
-      </div>
+          <div className="col" style={{ gap: 6 }}>
+            <div className="card-title" style={{ margin: 0 }}>Measurement limitations</div>
+            <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+              <li>{GPS_DISCLAIMER}</li>
+              <li>Phone GPS usually updates about once per second (some devices faster); the rate is controlled by the device and browser and is not guaranteed.</li>
+              <li>Accuracy degrades near tall buildings, tunnels, trees and under bridges. Runs with gaps or poor accuracy are flagged.</li>
+              <li>Mobile browsers may pause GPS when the screen locks or the browser is in the background. Keep the app in the foreground while recording.</li>
+              <li>Live traffic and maps need an internet connection; GPS can work without mobile data if the device gets satellite fixes.</li>
+            </ul>
+          </div>
 
-      <div className="card">
-        <div className="card-title">Safety</div>
-        <p className="small muted" style={{ lineHeight: 1.5 }}>{SAFETY_TEXT} {TRACK_TEXT}</p>
-        <button className="btn btn-sm btn-ghost" style={{ marginTop: 8 }} onClick={() => { update({ safetyAcknowledged: false }); navigate('/live'); }}>Show safety notice again</button>
-      </div>
+          <div className="col" style={{ gap: 6 }}>
+            <div className="card-title" style={{ margin: 0 }}>Safety</div>
+            <p className="small muted" style={{ lineHeight: 1.5 }}>{SAFETY_TEXT} {TRACK_TEXT}</p>
+            <button className="btn btn-sm btn-ghost" style={{ marginTop: 8 }} onClick={() => { update({ safetyAcknowledged: false }); navigate('/live'); }}>Show safety notice again</button>
+          </div>
+        </div>
+      </details>
 
       <div className="card">
         <div className="card-title">About</div>
@@ -197,10 +200,10 @@ export default function SettingsPage() {
 
       {confirmDelete && (
         <Modal title="Delete all data?" onClose={() => setConfirmDelete(false)}>
-          <p className="small muted">This permanently deletes every vehicle, trip, performance run and setting stored by Henry&apos;s Car Telemetry in this browser. This cannot be undone.</p>
+          <p className="small muted">This permanently deletes every trip, performance run and setting stored by CFD CREW Dragy in this browser. This cannot be undone.</p>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn grow" onClick={() => setConfirmDelete(false)}>Cancel</button>
-            <button className="btn btn-danger grow" onClick={async () => { await deleteAllData(); update({ activeVehicleId: null }); setConfirmDelete(false); toast('All data deleted'); }}>Delete everything</button>
+            <button className="btn btn-danger grow" onClick={async () => { await deleteAllData(); setConfirmDelete(false); toast('All data deleted'); }}>Delete everything</button>
           </div>
         </Modal>
       )}

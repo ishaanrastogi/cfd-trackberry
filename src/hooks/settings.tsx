@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { AppSettings } from '../types';
+import type { AppSettings, ResolvedTheme } from '../types';
 import { db } from '../database/db';
 import { ENV } from '../services/config';
 
@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   distanceUnit: 'km',
   smoothing: 'balanced',
   accuracyThresholdM: 25,
-  mapStyle: 'dark',
+  mapStyle: 'auto',
   trafficEnabled: true,
   trafficIncidents: true,
   trafficRefreshS: 120,
@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trafficProxyUrl: '',
   soundAlerts: true,
   vibrationAlerts: true,
-  theme: 'dark',
+  theme: 'system',
   showDiagnostics: false,
   keepScreenAwake: true,
   launchThresholdKmh: 1,
@@ -43,11 +43,19 @@ export const DEFAULT_SETTINGS: AppSettings = {
   novaPerfCallouts: true,
 };
 
+/** Migrate values from older versions (e.g. the retired 'midnight' theme and garage). */
+function normalise(s: AppSettings): AppSettings {
+  const theme = (['system', 'light', 'dark'] as string[]).includes(s.theme) ? s.theme : 'dark';
+  return { ...s, theme, activeVehicleId: null };
+}
+
+const media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+
 export function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) };
+    return normalise({ ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) });
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -61,25 +69,39 @@ interface Ctx {
   tomtomKey: string;
   maptilerKey: string;
   trafficProxyUrl: string;
+  /** The theme actually shown ('system' resolved against the OS setting). */
+  resolvedTheme: ResolvedTheme;
 }
 
 const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
+  const [systemLight, setSystemLight] = useState(() => !!media?.matches);
+  useEffect(() => {
+    if (!media) return;
+    const h = (e: MediaQueryListEvent) => setSystemLight(e.matches);
+    media.addEventListener('change', h);
+    return () => media.removeEventListener('change', h);
+  }, []);
+  const resolvedTheme: ResolvedTheme = settings.theme === 'system' ? (systemLight ? 'light' : 'dark') : settings.theme;
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', resolvedTheme === 'light' ? '#f3f5f8' : '#0b0e13');
+  }, [resolvedTheme]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     // Mirror into IndexedDB so settings are included in JSON backups.
     void db.settings.put({ key: 'app', value: settings }).catch(() => undefined);
-    document.documentElement.dataset.theme = settings.theme;
   }, [settings]);
 
   // If localStorage was cleared but IndexedDB still has settings (e.g. after restore), recover.
   useEffect(() => {
     if (localStorage.getItem(STORAGE_KEY)) return;
     void db.settings.get('app').then((row) => {
-      if (row?.value) setSettings({ ...DEFAULT_SETTINGS, ...(row.value as Partial<AppSettings>) });
+      if (row?.value) setSettings(normalise({ ...DEFAULT_SETTINGS, ...(row.value as Partial<AppSettings>) }));
     });
   }, []);
 
@@ -93,7 +115,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     tomtomKey: settings.tomtomKey.trim() || ENV.tomtomKey,
     maptilerKey: settings.maptilerKey.trim() || ENV.maptilerKey,
     trafficProxyUrl: settings.trafficProxyUrl.trim() || ENV.trafficProxyUrl,
-  }), [settings, update, reset]);
+    resolvedTheme,
+  }), [settings, update, reset, resolvedTheme]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

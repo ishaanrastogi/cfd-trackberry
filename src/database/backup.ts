@@ -8,7 +8,7 @@ export const BACKUP_VERSION = 1;
 export interface BackupFile {
   format: typeof BACKUP_FORMAT;
   version: number;
-  app: "Henry's Car Telemetry";
+  app: "CFD CREW Dragy";
   exportedAt: string;
   data: {
     vehicles: Vehicle[];
@@ -27,7 +27,7 @@ export async function createBackup(): Promise<BackupFile> {
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
-    app: "Henry's Car Telemetry",
+    app: "CFD CREW Dragy",
     exportedAt: new Date().toISOString(),
     data: {
       vehicles: await db.vehicles.toArray(),
@@ -44,7 +44,7 @@ export async function createBackup(): Promise<BackupFile> {
 
 export function validateBackup(obj: unknown): BackupFile {
   const b = obj as BackupFile;
-  if (!b || typeof b !== 'object' || b.format !== BACKUP_FORMAT) throw new Error("This file is not a Henry's Car Telemetry backup.");
+  if (!b || typeof b !== 'object' || b.format !== BACKUP_FORMAT) throw new Error("This file is not a CFD CREW Dragy backup.");
   if (typeof b.version !== 'number' || b.version > BACKUP_VERSION) throw new Error('Backup was created by a newer version of the app.');
   const d = b.data;
   const arrays = ['vehicles', 'modifications', 'trips', 'tripSamples', 'testDefinitions', 'runs', 'runSamples', 'settings'] as const;

@@ -1,10 +1,11 @@
-// Core domain types for Henry's Car Telemetry.
+// Core domain types for CFD CREW Dragy.
 
 export type SpeedUnit = 'kmh' | 'mph';
 export type DistanceUnit = 'km' | 'mi';
 export type SmoothingMode = 'responsive' | 'balanced' | 'extra';
-export type MapStyleId = 'dark' | 'standard' | 'satellite';
-export type ThemeMode = 'dark' | 'midnight';
+export type MapStyleId = 'auto' | 'dark' | 'standard' | 'satellite';
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'dark';
 export type TrafficApiVersion = 'v1' | 'orbis';
 
 /** Where a speed value came from. */

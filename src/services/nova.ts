@@ -1,5 +1,5 @@
 /**
- * Nova — voice co-pilot for Henry's Car Telemetry.
+ * Nova — voice co-pilot for CFD CREW Dragy.
  *
  * Ported from the Nova AI assistant (Python: Kokoro TTS / macOS `say`, persona "witty, warm,
  * deeply loyal, calls the user sir"). A static GitHub Pages app cannot run Python, Kokoro or a
@@ -182,7 +182,7 @@ export const novaLines = {
   aborted: () => sirify('Run aborted, {sir}. Come to a stop and we\'ll try again.'),
   lap: (n: number, time: string, delta: string | null, best: boolean) =>
     sirify(best ? `Lap ${n}, ${time}. Fastest lap, {sir}! You're on fire!` : `Lap ${n}, ${time}${delta ? `, ${delta}` : ''}.`),
-  trackStart: () => sirify('Track mode on. Cross the line when you\'re ready, {sir}. Make me proud.'),
+  trackStart: () => sirify('Track on. Cross the line when you\'re ready, {sir}. Make me proud.'),
   gForce: (g: string) => sirify(`Wow, ${g} G, {sir}! Feel that?`),
 };
 

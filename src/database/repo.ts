@@ -154,10 +154,11 @@ export async function deleteTestDefinition(id: string): Promise<void> {
 }
 
 /** Personal best (lowest elapsed) completed run for a vehicle and test. */
-export function personalBest(runs: PerformanceRun[], vehicleId: string | null, testId: string): PerformanceRun | null {
+/** Best valid completed run for a test. (The garage was removed, so all runs share one history.) */
+export function personalBest(runs: PerformanceRun[], testId: string): PerformanceRun | null {
   let best: PerformanceRun | null = null;
   for (const r of runs) {
-    if (r.vehicleId !== vehicleId || r.testId !== testId || !r.result.completed || r.result.elapsedS == null) continue;
+    if (r.testId !== testId || !r.result.completed || r.result.elapsedS == null) continue;
     if (r.result.quality.grade === 'invalid') continue;
     if (!best || r.result.elapsedS < (best.result.elapsedS ?? Infinity)) best = r;
   }

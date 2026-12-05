@@ -4,7 +4,7 @@ import { type GeoJSONSource, type Map as MLMap, type RasterTileSource } from 'ma
 import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '../services/maplibreSetup';
-import type { MapStyleId } from '../types';
+import type { MapStyleId, ResolvedTheme } from '../types';
 import { styleUrl } from '../services/mapStyles';
 import { fetchIncidents, flowTileUrl, incidentTileUrl, isTrafficConfigured, type TrafficConfig, type TrafficIncident, TrafficError } from '../services/traffic';
 
@@ -23,6 +23,7 @@ interface Props {
   follow: boolean;
   onFollowChange: (f: boolean) => void;
   mapStyle: MapStyleId;
+  theme: ResolvedTheme;
   maptilerKey: string;
   traffic: TrafficConfig & { enabled: boolean; incidents: boolean; refreshS: number; online: boolean };
   onTrafficStatus?: (s: TrafficStatus) => void;
@@ -31,6 +32,7 @@ interface Props {
 }
 
 const ROUTE_SRC = 'hct-route';
+const ink = (t: ResolvedTheme) => (t === 'light' ? '#111113' : '#f4f4f5');
 const ACC_SRC = 'hct-accuracy';
 
 function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): GeoJSON.Feature<GeoJSON.Polygon> {
@@ -49,7 +51,7 @@ function firstSymbolLayer(map: MLMap): string | undefined {
 }
 
 export function LiveMap(props: Props) {
-  const { position, heading, route, follow, onFollowChange, mapStyle, maptilerKey, traffic, onTrafficStatus, onMapError, recenterSignal } = props;
+  const { position, heading, route, follow, onFollowChange, mapStyle, theme, maptilerKey, traffic, onTrafficStatus, onMapError, recenterSignal } = props;
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -69,7 +71,7 @@ export function LiveMap(props: Props) {
     try {
       map = new maplibregl.Map({
         container: host.current,
-        style: styleUrl(mapStyle, maptilerKey),
+        style: styleUrl(mapStyle, maptilerKey, theme),
         center: position ? [position.lon, position.lat] : [0, 20],
         zoom: position ? 15 : 1.5,
         attributionControl: { compact: true },
@@ -120,8 +122,17 @@ export function LiveMap(props: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.setStyle(styleUrl(mapStyle, maptilerKey));
-  }, [mapStyle, maptilerKey]);
+    map.setStyle(styleUrl(mapStyle, maptilerKey, theme));
+  }, [mapStyle, maptilerKey, theme]);
+
+  // ---- Recolour our layers when the theme changes ----
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
+    for (const [id, prop] of [['hct-acc-fill', 'fill-color'], ['hct-acc-line', 'line-color'], ['hct-route-glow', 'line-color'], ['hct-route', 'line-color']] as const) {
+      if (map.getLayer(id)) map.setPaintProperty(id, prop, ink(theme));
+    }
+  }, [theme, styleReady]);
 
   // ---- (Re)install our layers whenever a style finished loading ----
   useEffect(() => {
@@ -130,13 +141,13 @@ export function LiveMap(props: Props) {
     const before = firstSymbolLayer(map);
     if (!map.getSource(ACC_SRC)) {
       map.addSource(ACC_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'hct-acc-fill', type: 'fill', source: ACC_SRC, paint: { 'fill-color': '#e10600', 'fill-opacity': 0.1 } });
-      map.addLayer({ id: 'hct-acc-line', type: 'line', source: ACC_SRC, paint: { 'line-color': '#e10600', 'line-opacity': 0.35, 'line-width': 1 } });
+      map.addLayer({ id: 'hct-acc-fill', type: 'fill', source: ACC_SRC, paint: { 'fill-color': ink(theme), 'fill-opacity': 0.08 } });
+      map.addLayer({ id: 'hct-acc-line', type: 'line', source: ACC_SRC, paint: { 'line-color': ink(theme), 'line-opacity': 0.35, 'line-width': 1 } });
     }
     if (!map.getSource(ROUTE_SRC)) {
       map.addSource(ROUTE_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'hct-route-glow', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e10600', 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } });
-      map.addLayer({ id: 'hct-route', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff2a1f', 'line-width': 4 } });
+      map.addLayer({ id: 'hct-route-glow', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ink(theme), 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } });
+      map.addLayer({ id: 'hct-route', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ink(theme), 'line-width': 4 } });
     }
     installTraffic(map, before);
     updateRoute();
@@ -241,7 +252,7 @@ export function LiveMap(props: Props) {
     if (!(marker as unknown as { _map?: MLMap })._map) marker.addTo(map);
     if (heading != null) {
       if (!markerEl.current.querySelector('.arrow')) {
-        markerEl.current.innerHTML = '<svg class="arrow" viewBox="0 0 40 40"><path d="M20 3 L33 35 L20 28 L7 35 Z" fill="#e10600" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+        markerEl.current.innerHTML = '<svg class="arrow" viewBox="0 0 40 40"><path d="M20 3 L33 35 L20 28 L7 35 Z" stroke-width="2.5" stroke-linejoin="round"/></svg>';
       }
       marker.setRotation(heading);
     } else if (!markerEl.current.querySelector('.puck')) {

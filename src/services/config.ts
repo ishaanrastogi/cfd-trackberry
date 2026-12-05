@@ -7,7 +7,7 @@ export const ENV = {
   trafficProxyUrl: (import.meta.env.VITE_TRAFFIC_PROXY_URL as string | undefined)?.trim() ?? '',
 };
 
-export const APP_NAME = "Henry's Car Telemetry";
-export const APP_SHORT = 'HCT';
+export const APP_NAME = "CFD CREW Dragy";
+export const APP_SHORT = 'Dragy';
 export const APP_TAGLINE = 'Know Your Car. Measure Its Performance.';
 export const APP_VERSION = '1.0.0';

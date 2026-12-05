@@ -1,21 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
 import { deleteTestDefinition, personalBest, saveRun, saveTestDefinition } from '../database/repo';
 import { useGps, useSampleFresh } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
-import { useActiveVehicle } from '../hooks/misc';
 import { Banner, Modal, QualityChip, Segmented, Tile, toast } from '../components/ui';
-import { IconPlus, IconTrash, IconFlag, IconWarn } from '../components/Icons';
-import { GPS_DISCLAIMER, SAFETY_TEXT, TRACK_TEXT } from '../components/SafetyNotice';
+import { IconPlus, IconTrash, IconFlag } from '../components/Icons';
+import { GPS_DISCLAIMER, TRACK_TEXT } from '../components/SafetyNotice';
 import { Speedometer } from '../components/Speedometer';
 import { BUILT_IN_TESTS, FT, MILE, RunDetector, analyzeRun, manualSegmentSummary, type DetectorStatus, type PerfSample } from '../utils/performance';
 import { alertEvent } from '../services/alerts';
 import { novaLines, novaSay } from '../services/nova';
 import { uid } from '../utils/id';
 import { fmtSpeed } from '../utils/format';
-import { vehicleTitle } from '../utils/vehicleSummary';
 import type { GpsSample, PerformanceRun, RunMode, TestDefinition } from '../types';
 
 const toPerf = (s: GpsSample): PerfSample & { lat: number; lon: number; rawSpeed: number | null; heading: number | null } => ({
@@ -26,7 +24,6 @@ export default function PerformancePage() {
   const gps = useGps();
   const fresh = useSampleFresh();
   const { settings } = useSettings();
-  const { vehicle } = useActiveVehicle();
   const navigate = useNavigate();
   const customDefs = useLiveQuery(() => db.testDefinitions.toArray(), []) ?? [];
   const runs = useLiveQuery(() => db.runs.toArray(), []) ?? [];
@@ -84,7 +81,7 @@ export default function PerformancePage() {
 
   async function persist(result: PerformanceRun['result'], runMode: RunMode, samplesOverride?: ReturnType<typeof toPerf>[]) {
     const run: PerformanceRun = {
-      id: uid('run_'), vehicleId: vehicle?.id ?? null, testId: test.id, testName: test.name, definition: test, mode: runMode,
+      id: uid('run_'), vehicleId: null, testId: test.id, testName: test.name, definition: test, mode: runMode,
       startedAt: result.startT ?? Date.now(), result, notes: '',
     };
     const from = (result.startT ?? 0) - 3000;
@@ -93,7 +90,7 @@ export default function PerformancePage() {
     await saveRun(run, src.map((s) => ({ t: s.t, lat: s.lat, lon: s.lon, accuracy: s.accuracy, rawSpeed: s.rawSpeed, speed: s.speed, speedSource: s.speedSource ?? 'gps', heading: s.heading })));
     setLastRun(run);
     if (settings.novaPerfCallouts && result.completed && result.elapsedS != null) {
-      const prevPb = personalBest(runs, run.vehicleId, run.testId);
+      const prevPb = personalBest(runs, run.testId);
       const isPb = !prevPb || (prevPb.result.elapsedS ?? Infinity) > result.elapsedS;
       novaSay(novaLines.result(test.name.replace('–', ' to '), result.elapsedS.toFixed(2), isPb && result.quality.grade !== 'invalid'), 'alert');
     }
@@ -130,7 +127,7 @@ export default function PerformancePage() {
     await persist(r, 'manual', buf);
   };
 
-  const pbFor = (t: TestDefinition) => personalBest(runs, vehicle?.id ?? null, t.id);
+  const pbFor = (t: TestDefinition) => personalBest(runs, t.id);
   const liveElapsed = runningSince ? (Date.now() - runningSince) / 1000 : status?.elapsedS ?? 0;
   const stateLabel = manualRunning ? 'running' : status?.state ?? 'idle';
   const gpsOk = gps.status === 'active';
@@ -140,38 +137,10 @@ export default function PerformancePage() {
     <div className="page">
       <div>
         <h1 className="page-title">Performance tests</h1>
-        <div className="page-sub">{vehicle ? <>Recording to <b>{vehicleTitle(vehicle)}</b> · <Link to="/garage">change</Link></> : <>No vehicle selected — <Link to="/garage">select one</Link> to keep separate histories.</>}</div>
+        <div className="page-sub">{TRACK_TEXT}</div>
       </div>
 
-      <Link to="/track" className="list-item" style={{ borderColor: 'var(--red)' }}>
-        <IconFlag width={22} height={22} className="red" />
-        <div className="grow"><div className="li-title">TRACK MODE</div><div className="li-sub">Lap timer, best lap & delta, G-meter, Nova lap call-outs</div></div>
-        <span className="chip red">OPEN</span>
-      </Link>
-
-      <div className="banner danger"><IconWarn /><div><strong>{TRACK_TEXT}</strong> {SAFETY_TEXT}</div></div>
-
-      <div className="card">
-        <div className="row-between" style={{ marginBottom: 10 }}>
-          <div className="card-title" style={{ margin: 0 }}>Select test</div>
-          <button className="btn btn-sm btn-ghost" onClick={() => setShowCustom(true)}><IconPlus /> Custom</button>
-        </div>
-        <div className="test-grid">
-          {tests.map((t) => {
-            const p = pbFor(t);
-            return (
-              <button key={t.id} className={`test-btn ${t.id === testId ? 'on' : ''}`} onClick={() => { if (!armed && !manualRunning) setTestId(t.id); }} disabled={armed || manualRunning}>
-                <div className="row-between"><span className="n">{t.name}</span>{!t.builtIn && <span className="chip dim" style={{ padding: '1px 6px' }}>custom</span>}</div>
-                <div className="pb">{p ? <>PB <b className="num" style={{ color: 'var(--white)' }}>{p.result.elapsedS!.toFixed(2)} s</b></> : 'No PB yet'}</div>
-              </button>
-            );
-          })}
-        </div>
-        {!test.builtIn && !armed && (
-          <button className="btn btn-sm btn-danger" style={{ marginTop: 10 }} onClick={async () => { await deleteTestDefinition(test.id); setTestId('0-100'); }}><IconTrash /> Delete custom test</button>
-        )}
-      </div>
-
+      <div className="two-col">
       <div className="card">
         <div className="row-between" style={{ marginBottom: 12 }}>
           <div className="card-title" style={{ margin: 0 }}>{test.name}</div>
@@ -206,9 +175,34 @@ export default function PerformancePage() {
         </div>
       </div>
 
+        <div className="col" style={{ gap: 14 }}>
+      <div className="card">
+        <div className="row-between" style={{ marginBottom: 10 }}>
+          <div className="card-title" style={{ margin: 0 }}>Select test</div>
+          <button className="btn btn-sm btn-ghost" onClick={() => setShowCustom(true)}><IconPlus /> Custom</button>
+        </div>
+        <div className="test-grid">
+          {tests.map((t) => {
+            const p = pbFor(t);
+            return (
+              <button key={t.id} className={`test-btn ${t.id === testId ? 'on' : ''}`} onClick={() => { if (!armed && !manualRunning) setTestId(t.id); }} disabled={armed || manualRunning}>
+                <div className="row-between"><span className="n">{t.name}</span>{!t.builtIn && <span className="chip dim" style={{ padding: '1px 6px' }}>custom</span>}</div>
+                <div className="pb">{p ? <>PB <b className="num">{p.result.elapsedS!.toFixed(2)} s</b></> : 'No PB yet'}</div>
+              </button>
+            );
+          })}
+        </div>
+        {!test.builtIn && !armed && (
+          <button className="btn btn-sm btn-danger" style={{ marginTop: 10 }} onClick={async () => { await deleteTestDefinition(test.id); setTestId('0-100'); }}><IconTrash /> Delete custom test</button>
+        )}
+      </div>
+
       {lastRun && <LastResult run={lastRun} onOpen={() => navigate(`/history/run/${lastRun.id}`)} isPb={pb?.id === lastRun.id} />}
 
-      <Banner kind="info">{GPS_DISCLAIMER} Typical phone GPS updates about once per second; some devices are faster. Runs with gaps, poor accuracy or position-derived speed are flagged.</Banner>
+        </div>
+      </div>
+
+      <p className="tiny dim" style={{ lineHeight: 1.5 }}>{GPS_DISCLAIMER} Typical phone GPS updates about once per second. Runs with gaps, poor accuracy or position-derived speed are flagged.</p>
 
       {showCustom && <CustomTestModal onClose={() => setShowCustom(false)} onSaved={(id) => { setTestId(id); setShowCustom(false); }} />}
     </div>

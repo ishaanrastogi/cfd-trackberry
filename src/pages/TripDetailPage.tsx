@@ -12,7 +12,6 @@ import { fmtDateTime, fmtDuration } from '../utils/format';
 import { distanceFromM, distanceLabel, speedFromMs, speedLabel } from '../utils/units';
 import { tripSpeedDistance, tripSpeedTime } from '../utils/series';
 import { downloadText, toCsv } from '../utils/csv';
-import { vehicleTitle } from '../utils/vehicleSummary';
 
 export default function TripDetailPage() {
   const { id } = useParams();
@@ -25,19 +24,18 @@ export default function TripDetailPage() {
     const trip = await db.trips.get(id);
     if (!trip) return null;
     const samples = await getTripSamples(id);
-    const vehicle = trip.vehicleId ? await db.vehicles.get(trip.vehicleId) : null;
-    return { trip, samples, vehicle };
+    return { trip, samples };
   }, [id]);
   if (data === undefined) return <div className="page muted">Loading…</div>;
   if (data === null) return <div className="page"><EmptyState icon={<IconRoute />} title="Trip not found" action={<Link className="btn" to="/history">Back</Link>} /></div>;
-  const { trip, samples, vehicle } = data;
+  const { trip, samples } = data;
   const u = settings.speedUnit;
 
   const exportCsv = () => downloadText(toCsv(samples.map((s) => ({
     time_iso: new Date(s.t).toISOString(), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource,
     filtered_speed_ms: s.filteredSpeed.toFixed(3), heading_deg: s.heading ?? '', cum_distance_m: s.cumDistance.toFixed(1), segment: s.segment, after_gap: s.afterGap,
-  }))), `hct-trip-${trip.id}.csv`, 'text/csv');
-  const exportJson = () => downloadText(JSON.stringify({ app: "Henry's Car Telemetry", trip, samples: samples.map(({ seq: _s, ...r }) => r) }, null, 2), `hct-trip-${trip.id}.json`, 'application/json');
+  }))), `dragy-trip-${trip.id}.csv`, 'text/csv');
+  const exportJson = () => downloadText(JSON.stringify({ app: "CFD CREW Dragy", trip, samples: samples.map(({ seq: _s, ...r }) => r) }, null, 2), `dragy-trip-${trip.id}.json`, 'application/json');
 
   return (
     <div className="page">
@@ -45,7 +43,7 @@ export default function TripDetailPage() {
         <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Back"><IconBack /></button>
         <div className="grow" style={{ minWidth: 0 }}>
           <h1 className="page-title" style={{ fontSize: 18, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.name}</h1>
-          <div className="page-sub">{fmtDateTime(trip.startedAt)} · {vehicle ? vehicleTitle(vehicle) : 'No vehicle'}</div>
+          <div className="page-sub">{fmtDateTime(trip.startedAt)}</div>
         </div>
         <button className="icon-btn" onClick={() => setRenaming(trip.name)} aria-label="Rename"><IconEdit /></button>
         <button className="icon-btn" onClick={() => setConfirm(true)} aria-label="Delete"><IconTrash /></button>

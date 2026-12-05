@@ -15,7 +15,6 @@ import { fmtDateTime } from '../utils/format';
 import { speedFromKmh, speedLabel } from '../utils/units';
 import { accelTime, speedDistance, speedTime } from '../utils/series';
 import { downloadText, toCsv } from '../utils/csv';
-import { modSummary, vehicleTitle } from '../utils/vehicleSummary';
 
 export default function RunDetailPage() {
   const { id } = useParams();
@@ -28,25 +27,23 @@ export default function RunDetailPage() {
     if (!id) return null;
     const run = await db.runs.get(id);
     if (!run) return null;
-    const [samples, vehicle, mods, allRuns] = await Promise.all([
+    const [samples, allRuns] = await Promise.all([
       getRunSamples(id),
-      run.vehicleId ? db.vehicles.get(run.vehicleId) : Promise.resolve(undefined),
-      run.vehicleId ? db.modifications.where('vehicleId').equals(run.vehicleId).toArray() : Promise.resolve([]),
       db.runs.where('testId').equals(run.testId).toArray(),
     ]);
-    return { run, samples, vehicle: vehicle ?? null, mods, allRuns };
+    return { run, samples, allRuns };
   }, [id]);
   if (data === undefined) return <div className="page muted">Loading…</div>;
   if (data === null) return <div className="page"><EmptyState icon={<IconFlag />} title="Run not found" action={<Link className="btn" to="/history">Back</Link>} /></div>;
-  const { run, samples, vehicle, mods, allRuns } = data;
+  const { run, samples, allRuns } = data;
   const r = run.result;
   const u = settings.speedUnit;
-  const pb = personalBest(allRuns, run.vehicleId, run.testId);
+  const pb = personalBest(allRuns, run.testId);
   const isPb = pb?.id === run.id;
   const t0 = r.startT ?? samples[0]?.t ?? run.startedAt;
   const chartSamples = samples.map((s) => ({ t: s.t, speed: s.speed }));
   const fmtKmh = (k: number | null) => (k == null ? '--' : `${speedFromKmh(k, u).toFixed(1)}`);
-  const filename = `HCT-${run.testName.replace(/[^\w]+/g, '_')}-${new Date(run.startedAt).toISOString().slice(0, 10)}.png`;
+  const filename = `CFD-Dragy-${run.testName.replace(/[^\w]+/g, '_')}-${new Date(run.startedAt).toISOString().slice(0, 10)}.png`;
 
   const doShare = async (mode: 'share' | 'save') => {
     if (!cardRef.current) return;
@@ -54,7 +51,7 @@ export default function RunDetailPage() {
     try {
       const blob = await nodeToPng(cardRef.current);
       if (mode === 'save') { savePng(blob, filename); toast('Image saved'); }
-      else { const res = await sharePng(blob, filename, "Henry's Car Telemetry", `${run.testName}: ${r.elapsedS?.toFixed(2)} s`); if (res === 'downloaded') toast('Sharing not supported — image downloaded'); }
+      else { const res = await sharePng(blob, filename, "CFD CREW Dragy", `${run.testName}: ${r.elapsedS?.toFixed(2)} s`); if (res === 'downloaded') toast('Sharing not supported — image downloaded'); }
     } catch (e) {
       toast(`Export failed: ${(e as Error).message}`);
     } finally { setBusy(false); }
@@ -66,7 +63,7 @@ export default function RunDetailPage() {
         <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Back"><IconBack /></button>
         <div className="grow">
           <h1 className="page-title" style={{ fontSize: 20 }}>{run.testName} {isPb && <span className="pb-badge" style={{ verticalAlign: 'middle' }}>PB</span>}</h1>
-          <div className="page-sub">{fmtDateTime(run.startedAt)} · {vehicle ? vehicleTitle(vehicle) : 'No vehicle'} · {run.mode}</div>
+          <div className="page-sub">{fmtDateTime(run.startedAt)} · {run.mode}</div>
         </div>
         <button className="icon-btn" onClick={() => setConfirm(true)} aria-label="Delete run"><IconTrash /></button>
       </div>
@@ -113,7 +110,7 @@ export default function RunDetailPage() {
         <div className="card">
           <div className="card-title">Share card</div>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <ResultCard ref={cardRef} run={run} vehicle={vehicle} isPb={isPb} modSummary={modSummary(vehicle, mods)} unit={u} />
+            <ResultCard ref={cardRef} run={run} isPb={isPb} unit={u} />
           </div>
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn btn-primary grow" disabled={busy} onClick={() => doShare('share')}><IconShare /> Share</button>
@@ -123,8 +120,8 @@ export default function RunDetailPage() {
       )}
 
       <div className="row">
-        <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `hct-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
-        <button className="btn grow" onClick={() => downloadText(JSON.stringify({ app: "Henry's Car Telemetry", run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2), `hct-run-${run.id}.json`, 'application/json')}><IconDownload /> JSON</button>
+        <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `dragy-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
+        <button className="btn grow" onClick={() => downloadText(JSON.stringify({ app: "CFD CREW Dragy", run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2), `dragy-run-${run.id}.json`, 'application/json')}><IconDownload /> JSON</button>
         <Link className="btn grow" to={`/history/compare?ids=${run.id}${pb && pb.id !== run.id ? ',' + pb.id : ''}`}>Compare</Link>
       </div>
       <div className="tiny dim">{GPS_DISCLAIMER}</div>

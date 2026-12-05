@@ -1,8 +1,8 @@
-# Henry's Car Telemetry
+# CFD CREW Dragy
 
 **Know Your Car. Measure Its Performance.**
 
-Henry's Car Telemetry (HCT) is a mobile-first, installable Progressive Web App that turns your phone into a GPS performance meter and live drive dashboard. It has a live speedometer, a map with live traffic, trip recording, Dragy-style acceleration tests, a lap timer for track days, a G-force meter, a multi-vehicle garage and **Nova**, a voice co-pilot. Everything runs in the browser, works without an account and deploys free to GitHub Pages.
+CFD CREW Dragy (built for the CFD CREW, Crazy Fast Driver's Crew) is a mobile-first, installable Progressive Web App that turns your phone into a GPS performance meter and live drive dashboard. It has a live speedometer, a map with live traffic, trip recording, Dragy-style acceleration tests, a lap timer for track days, a G-force meter and **Nova**, a voice co-pilot. Everything runs in the browser, works without an account and deploys free to GitHub Pages.
 
 > ⚠️ **Safety:** Never operate your phone while driving. Configure and mount the device securely before driving or have a passenger operate it. Performance testing is only permitted on closed, legal test tracks. Do not speed or drive dangerously on public roads.
 
@@ -10,22 +10,25 @@ Henry's Car Telemetry (HCT) is a mobile-first, installable Progressive Web App t
 
 ## 1. Project overview
 
+**Design.** The look follows the CFD CREW badge: brushed silver, black and white. There are **Light**, **Dark** and **System** themes (Settings › Appearance). The map switches between dark and light styles with the theme when the map style is *Auto*. Colour is used only for status (good / caution / bad), so warnings stand out.
+
+**Navigation.** Portrait uses a bottom tab bar: Live, Track, Tests, History, Settings. Landscape hides the header and moves the tabs to a slim side rail, so the map, gauges and lap timer get the full height.
+
+
 | Area | What it does |
 | --- | --- |
-| **LIVE** | Real GPS speed (`watchPosition`, high accuracy), smooth animated digital speedometer, max / avg speed, distance, duration, heading, accuracy and signal quality. Interactive MapLibre map with a rotating vehicle marker, a floating speed badge, the route line, recenter, full screen, map style picker and map/telemetry layout toggle. |
+| **LIVE** | Real GPS speed (`watchPosition`, high accuracy), smooth animated digital speedometer, max / avg speed, distance, duration, heading, accuracy and signal quality. Interactive MapLibre map with a rotating vehicle marker, the route line, recenter, full screen, Nova mute and a map style picker. Extra GPS, smoothing and traffic details sit in a collapsible section so the screen stays clean. |
 | **Trips** | START TRIP → Pause / Resume → END TRIP. The summary shows **distance (km), time taken, average speed and max speed**, then you can save or discard the trip. Saved trips have a route map, speed vs time and speed vs distance charts, and CSV/JSON export. Interrupted recordings are auto-saved every 20 s and can be recovered. |
 | **Live traffic** | TomTom Traffic Flow + Incidents overlay (green / orange / red / dark red), incident list, last-refresh time, a freshness indicator (LIVE / STALE / unavailable) and auto refresh. If no key is configured, the app says so clearly and the map still works. |
 | **Performance tests** | 0–60, 0–100, 0–160, 60–100, 80–120, 100–200 km/h, 1/8 mile, 1/4 mile, plus custom speed or distance tests. Automatic launch detection or manual start/stop. Shows elapsed time, splits, trap speed, peak speed, acceleration, GPS accuracy, sample interval and a data-quality grade. |
-| **Track mode** | Full-screen lap timer. Set the start/finish line at your GPS position. It shows the current lap, last lap, best lap and delta, plus the G-meter. Nova calls out lap times. |
+| **Track** (own tab) | Lap timer. Set the start/finish line at your GPS position. It shows the current lap, last lap, best lap and delta, plus the G-meter. Nova calls out lap times. |
 | **G-force meter** | A friction-circle G-meter with peak accel / brake / left / right. It can use **GPS-derived** g (no mounting needed) or the phone's **motion sensor** (calibrate it in the mount). |
 | **Nova voice co-pilot** | Spoken alerts as you cross **50, 60, 80, 120, 140, 160, 180, 200, 220, 250 and 300 km/h** (editable). Nova also speaks on GPS loss and recovery, trip start / pause / end summaries, run Armed / Go / result / personal best, and lap times. Her personality is flirty, warm and energetic, but above 100 km/h every line is a safety warning. |
-| **Garage** | Multiple vehicles with an add/edit wizard, searchable make and model (offline list, custom entry always allowed), Stock / Modified / OEM+ status, performance specs tagged *manufacturer / estimate / measured*, power-to-weight, detailed modifications in six categories, tyres and wheels, and a photo. You can duplicate, delete or select a vehicle. An optional editable example vehicle is included (Maruti Suzuki Baleno Zeta 2022, K12N, 5-speed manual, Modified, Code6 Stage 2, 195/55 R16). |
-| **History & analytics** | Trips and runs filtered by vehicle, date and test type. Shows personal bests, averages, best acceleration, trends, best-by-vehicle, run comparison overlays (speed vs time and speed vs distance), and CSV/JSON export. |
-| **Share cards** | Branded PNG result cards with vehicle, status, mods summary, time, trap speed, date and a personal-best badge. Uses native share where supported, otherwise saves to the device. |
+| **History & analytics** | Trips and runs filtered by date and test type. Shows personal bests, averages, best acceleration, trends, run comparison overlays (speed vs time and speed vs distance), and CSV/JSON export. |
+| **Share cards** | Branded CFD CREW PNG result cards with time, trap speed, peak speed, average acceleration, distance, date and a personal-best badge. Uses native share where supported, otherwise saves to the device. |
 | **Data** | IndexedDB via Dexie with versioned migrations, JSON backup and restore (merge or replace), CSV export and delete-all. |
 | **PWA** | Manifest, icons, service worker, offline app shell, install prompt, offline indicator and update prompt. |
 
-Every vehicle has its **own** trips, runs and personal bests. A new trip or run is always saved to the currently selected vehicle.
 
 ## 2. Technology stack
 
@@ -34,7 +37,7 @@ React 19 · TypeScript · Vite 8 · plain modern CSS (custom design system) · R
 ```
 src/
   components/   UI building blocks (Speedometer, LiveMap, RouteMap, GMeter, Charts, ResultCard, NovaCopilot…)
-  pages/        LIVE, Performance, Track, Garage, Vehicle editor/detail, History, Trip/Run detail, Compare, Settings
+  pages/        Live, Track, Tests, History, Trip/Run detail, Compare, Settings
   hooks/        GPS provider, trip recorder, settings, G-force, misc
   services/     traffic (TomTom), map styles, Nova voice, alerts, share/export, wake lock, MapLibre setup
   utils/        geo maths, GPS processor, filters, performance engine, laps, g-force, units, CSV
@@ -92,7 +95,7 @@ In the project folder:
 ```bash
 git init
 git add .
-git commit -m "Henry's Car Telemetry"
+git commit -m "CFD CREW Dragy"
 git branch -M main
 git remote add origin https://github.com/<your-username>/henrys-car-telemetry.git
 git push -u origin main
@@ -132,7 +135,7 @@ You can also enter keys **inside the app** (Settings → Map, Settings → Traff
 
 ## 11. Map configuration
 
-* **Dark** and **Street** styles use [OpenFreeMap](https://openfreemap.org), which has free OpenStreetMap-based vector tiles with no key. Attribution is shown on the map. OpenFreeMap limits bulk downloading, so HCT does **not** prefetch or bulk-cache tiles. The service worker caches only style, sprite and font files, and tiles use the normal browser HTTP cache.
+* **Dark** and **Street** styles use [OpenFreeMap](https://openfreemap.org), which has free OpenStreetMap-based vector tiles with no key. Attribution is shown on the map. OpenFreeMap limits bulk downloading, so the app does **not** prefetch or bulk-cache tiles. The service worker caches only style, sprite and font files, and tiles use the normal browser HTTP cache.
 * **Satellite / Hybrid** uses MapTiler (`hybrid` style) and needs `VITE_MAPTILER_API_KEY` or a key entered in Settings. Restrict the key to your domain in the MapTiler dashboard. MapTiler's free tier has usage limits.
 * The public `tile.openstreetmap.org` servers are **not** used, because their usage policy does not allow apps like this.
 * To change providers, edit `src/services/mapStyles.ts`.
@@ -148,7 +151,7 @@ The app uses Raster Flow tiles (`relative0-dark`: green = free flow, orange = mo
 **Security notes**
 
 * Any `VITE_*` value is embedded in the public JavaScript. Only use browser-safe keys that are **domain-restricted**.
-* If a provider requires a private secret, don't put it in the frontend. Deploy a tiny proxy (for example a free Cloudflare Worker) and set `VITE_TRAFFIC_PROXY_URL`. HCT then calls `<proxy>/traffic/...` with the same paths as `api.tomtom.com` and sends no key. Example Worker:
+* If a provider requires a private secret, don't put it in the frontend. Deploy a tiny proxy (for example a free Cloudflare Worker) and set `VITE_TRAFFIC_PROXY_URL`. The app then calls `<proxy>/traffic/...` with the same paths as `api.tomtom.com` and sends no key. Example Worker:
 
 ```js
 export default {
@@ -168,8 +171,8 @@ export default {
 
 * **Phone GPS is not a certified timing device.** Results are not Dragy measurements and may differ materially from dedicated 10–25 Hz GNSS devices. Most phones give about 1 fix per second through the browser. The rate is set by the device and OS and is not guaranteed.
 * **Honest maths:** missing samples are never filled in. A gap longer than 2 s inside a run makes that attempt invalid. A threshold crossing is interpolated only between adjacent valid samples ≤ 1 s apart (you can configure this), and the result is marked *est.*. Otherwise the conservative sample time is used. Runs with gaps, poor accuracy or position-derived speed are flagged. The smoothed display speed is never used for results.
-* **Background:** mobile browsers may pause GPS (and Nova) when the screen locks or the app is backgrounded. Recording cannot be guaranteed in the background. HCT asks for a screen wake lock where supported, and you should keep it in the foreground.
-* **Storage:** all data lives in this browser's IndexedDB. It is lost if you clear site data, use private browsing or switch devices without a **JSON backup**. HCT requests persistent storage, but browsers may still evict data.
+* **Background:** mobile browsers may pause GPS (and Nova) when the screen locks or the app is backgrounded. Recording cannot be guaranteed in the background. The app asks for a screen wake lock where supported, and you should keep it in the foreground.
+* **Storage:** all data lives in this browser's IndexedDB. It is lost if you clear site data, use private browsing or switch devices without a **JSON backup**. The app requests persistent storage, but browsers may still evict data.
 * **Offline:** once installed, the app interface loads offline. Live traffic and maps you haven't already viewed need internet. GPS can still work without mobile data if the phone gets satellite fixes.
 * **G-meter:** GPS-derived g is approximate at 1 Hz. Sensor mode needs a fixed mount and calibration, and iOS asks for motion permission.
 * **Nova:** uses the device's built-in speech voices, so the voice differs by phone. iOS only allows speech after the first tap in the app. Nova is a browser port of the Nova AI assistant's voice and personality. The original Python features (local LLM, Whisper, Kokoro TTS) can't run on a static website.
@@ -179,8 +182,8 @@ export default {
 ## Testing
 
 * `npm test` runs 40 unit tests with **synthetic fixtures (tests only)**: unit conversion, haversine distance, GPS validation and rejection, derived speed, jitter suppression, gap handling, EMA filtering, 0–100 / 60–100 / custom / 1/8 & 1/4 mile analysis, conservative timing at 1 Hz, dropout invalidation, auto-detection, lap timing, G-force maths and Nova threshold hysteresis.
-* The app was also checked end to end in headless Chrome at 390×844 (portrait), 844×390 (landscape) and 1280×800. Those checks covered every route, vehicle create / edit / duplicate / delete, IndexedDB persistence across reloads, trip recording and summary, backup → delete all → restore, vehicle-filtered history, GPS denied, GPS unsupported, service worker registration, the manifest and icons under a GitHub Pages sub-path.
+* The app was also checked end to end in headless Chrome at 390×844 (portrait), 844×390 (landscape) and 1280×800. Those checks covered every route, IndexedDB persistence across reloads, trip recording and summary, backup → delete all → restore, filtered history, GPS denied, GPS unsupported, service worker registration, the manifest and icons under a GitHub Pages sub-path.
 
 ---
 
-Henry's Car Telemetry · Know Your Car. Measure Its Performance.
+CFD CREW Dragy · Know Your Car. Measure Its Performance.
