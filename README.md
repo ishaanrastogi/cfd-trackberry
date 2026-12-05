@@ -1,0 +1,186 @@
+# Henry's Car Telemetry
+
+**Know Your Car. Measure Its Performance.**
+
+Henry's Car Telemetry (HCT) is a mobile-first, installable Progressive Web App that turns your phone into a GPS performance meter and live drive dashboard. It has a live speedometer, a map with live traffic, trip recording, Dragy-style acceleration tests, a lap timer for track days, a G-force meter, a multi-vehicle garage and **Nova**, a voice co-pilot. Everything runs in the browser, works without an account and deploys free to GitHub Pages.
+
+> ⚠️ **Safety:** Never operate your phone while driving. Configure and mount the device securely before driving or have a passenger operate it. Performance testing is only permitted on closed, legal test tracks. Do not speed or drive dangerously on public roads.
+
+---
+
+## 1. Project overview
+
+| Area | What it does |
+| --- | --- |
+| **LIVE** | Real GPS speed (`watchPosition`, high accuracy), smooth animated digital speedometer, max / avg speed, distance, duration, heading, accuracy and signal quality. Interactive MapLibre map with a rotating vehicle marker, a floating speed badge, the route line, recenter, full screen, map style picker and map/telemetry layout toggle. |
+| **Trips** | START TRIP → Pause / Resume → END TRIP. The summary shows **distance (km), time taken, average speed and max speed**, then you can save or discard the trip. Saved trips have a route map, speed vs time and speed vs distance charts, and CSV/JSON export. Interrupted recordings are auto-saved every 20 s and can be recovered. |
+| **Live traffic** | TomTom Traffic Flow + Incidents overlay (green / orange / red / dark red), incident list, last-refresh time, a freshness indicator (LIVE / STALE / unavailable) and auto refresh. If no key is configured, the app says so clearly and the map still works. |
+| **Performance tests** | 0–60, 0–100, 0–160, 60–100, 80–120, 100–200 km/h, 1/8 mile, 1/4 mile, plus custom speed or distance tests. Automatic launch detection or manual start/stop. Shows elapsed time, splits, trap speed, peak speed, acceleration, GPS accuracy, sample interval and a data-quality grade. |
+| **Track mode** | Full-screen lap timer. Set the start/finish line at your GPS position. It shows the current lap, last lap, best lap and delta, plus the G-meter. Nova calls out lap times. |
+| **G-force meter** | A friction-circle G-meter with peak accel / brake / left / right. It can use **GPS-derived** g (no mounting needed) or the phone's **motion sensor** (calibrate it in the mount). |
+| **Nova voice co-pilot** | Spoken alerts as you cross **50, 60, 80, 120, 140, 160, 180, 200, 220, 250 and 300 km/h** (editable). Nova also speaks on GPS loss and recovery, trip start / pause / end summaries, run Armed / Go / result / personal best, and lap times. Her personality is flirty, warm and energetic, but above 100 km/h every line is a safety warning. |
+| **Garage** | Multiple vehicles with an add/edit wizard, searchable make and model (offline list, custom entry always allowed), Stock / Modified / OEM+ status, performance specs tagged *manufacturer / estimate / measured*, power-to-weight, detailed modifications in six categories, tyres and wheels, and a photo. You can duplicate, delete or select a vehicle. An optional editable example vehicle is included (Maruti Suzuki Baleno Zeta 2022, K12N, 5-speed manual, Modified, Code6 Stage 2, 195/55 R16). |
+| **History & analytics** | Trips and runs filtered by vehicle, date and test type. Shows personal bests, averages, best acceleration, trends, best-by-vehicle, run comparison overlays (speed vs time and speed vs distance), and CSV/JSON export. |
+| **Share cards** | Branded PNG result cards with vehicle, status, mods summary, time, trap speed, date and a personal-best badge. Uses native share where supported, otherwise saves to the device. |
+| **Data** | IndexedDB via Dexie with versioned migrations, JSON backup and restore (merge or replace), CSV export and delete-all. |
+| **PWA** | Manifest, icons, service worker, offline app shell, install prompt, offline indicator and update prompt. |
+
+Every vehicle has its **own** trips, runs and personal bests. A new trip or run is always saved to the currently selected vehicle.
+
+## 2. Technology stack
+
+React 19 · TypeScript · Vite 8 · plain modern CSS (custom design system) · React Router (HashRouter for GitHub Pages) · MapLibre GL JS 6 · Chart.js 4 + react-chartjs-2 · Dexie 4 (IndexedDB) · vite-plugin-pwa (Workbox) · html-to-image · Web Speech API (Nova) · Geolocation, DeviceMotion, Screen Wake Lock, Web Share and Vibration APIs · Vitest + fake-indexeddb.
+
+```
+src/
+  components/   UI building blocks (Speedometer, LiveMap, RouteMap, GMeter, Charts, ResultCard, NovaCopilot…)
+  pages/        LIVE, Performance, Track, Garage, Vehicle editor/detail, History, Trip/Run detail, Compare, Settings
+  hooks/        GPS provider, trip recorder, settings, G-force, misc
+  services/     traffic (TomTom), map styles, Nova voice, alerts, share/export, wake lock, MapLibre setup
+  utils/        geo maths, GPS processor, filters, performance engine, laps, g-force, units, CSV
+  database/     Dexie schema + migrations, repositories, backup/restore
+  styles/       design system
+  types/        domain types
+public/         favicon + PWA icons
+tests/          unit tests with controlled GPS fixtures
+.github/workflows/deploy.yml
+```
+
+## 3. Local installation
+
+You need Node.js 20.19+ or 22.12+ (Node 22 LTS recommended) and npm.
+
+```bash
+npm install
+```
+
+## 4. Development server
+
+```bash
+npm run dev
+```
+
+Open the URL Vite prints, for example `http://localhost:5173/`. Browsers only allow geolocation on **https** or **localhost**. To test on your phone over Wi-Fi you need HTTPS: deploy to GitHub Pages, or use a tunnel such as `cloudflared tunnel --url http://localhost:5173`.
+
+Other scripts:
+
+```bash
+npm test          # unit tests (GPS processing, speed/distance/acceleration, run detection, laps, Nova)
+npm run typecheck # TypeScript only
+npm run preview   # serve the production build locally
+npm run icons     # regenerate PNG/ICO icons from the SVG sources (needs Chrome or ImageMagick)
+```
+
+## 5. Production build
+
+```bash
+npm run build
+```
+
+This type-checks the code and writes the static site to `dist/`. To build for a GitHub project site locally, use `VITE_BASE_PATH=/<repo-name>/ npm run build`.
+
+## 6. Create the GitHub repository
+
+1. Sign in at <https://github.com> and click **New repository**.
+2. Name it, for example `henrys-car-telemetry`. Make it **Public**, because GitHub Pages on free accounts needs a public repository. Do **not** add a README or .gitignore, because the project already has them.
+3. Click **Create repository**.
+
+## 7. Connect the local project and push to `main`
+
+In the project folder:
+
+```bash
+git init
+git add .
+git commit -m "Henry's Car Telemetry"
+git branch -M main
+git remote add origin https://github.com/<your-username>/henrys-car-telemetry.git
+git push -u origin main
+```
+
+## 8. Set GitHub Pages to use GitHub Actions
+
+1. In the repository, open **Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. (Optional) Add keys under **Settings → Secrets and variables → Actions → New repository secret** (see section 10).
+
+## 9. GitHub Actions deployment
+
+`.github/workflows/deploy.yml` runs on every push to `main` (and manually from the **Actions** tab). It:
+
+1. checks out the code and installs dependencies with `npm ci`,
+2. runs the unit tests,
+3. runs the production build with `VITE_BASE_PATH=/<repo-name>/`,
+4. adds `404.html` and `.nojekyll`, uploads `dist/` and deploys to GitHub Pages.
+
+The workflow has the required `pages: write` and `id-token: write` permissions. If install, tests or build fail, the run fails with a red ❌ in the **Actions** tab, nothing is deployed and GitHub emails you.
+
+**Finding your website:** after the first successful run, the URL is shown in **Settings → Pages** and on the `deploy` job in the Actions run. For a project site it looks like `https://<your-username>.github.io/<repo-name>/`. (If you name the repository `<your-username>.github.io`, set `VITE_BASE_PATH: /` in the workflow.)
+
+## 10. Environment variables
+
+Copy `.env.example` to `.env.local` for local development. **Never commit real keys.** `.env*` files are git-ignored.
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_BASE_PATH` | Base path. The workflow sets it to `/<repo-name>/` automatically. |
+| `VITE_TOMTOM_API_KEY` | Optional TomTom key for live traffic. |
+| `VITE_MAPTILER_API_KEY` | Optional MapTiler key that enables the Satellite / Hybrid style. |
+| `VITE_TRAFFIC_PROXY_URL` | Optional proxy that adds a secret server-side (see section 12). |
+
+You can also enter keys **inside the app** (Settings → Map, Settings → Traffic). Those keys are stored only in that browser and override the build-time values.
+
+## 11. Map configuration
+
+* **Dark** and **Street** styles use [OpenFreeMap](https://openfreemap.org), which has free OpenStreetMap-based vector tiles with no key. Attribution is shown on the map. OpenFreeMap limits bulk downloading, so HCT does **not** prefetch or bulk-cache tiles. The service worker caches only style, sprite and font files, and tiles use the normal browser HTTP cache.
+* **Satellite / Hybrid** uses MapTiler (`hybrid` style) and needs `VITE_MAPTILER_API_KEY` or a key entered in Settings. Restrict the key to your domain in the MapTiler dashboard. MapTiler's free tier has usage limits.
+* The public `tile.openstreetmap.org` servers are **not** used, because their usage policy does not allow apps like this.
+* To change providers, edit `src/services/mapStyles.ts`.
+
+## 12. Traffic API configuration and API key security
+
+1. Create a free account at [developer.tomtom.com](https://developer.tomtom.com) and create an API key with the **Traffic API** enabled. Enable **Map Display** too if you choose the Orbis (v2) API in the app.
+2. **Restrict the key** to your site (for example `https://<username>.github.io`) in the key's settings.
+3. Add it as the `VITE_TOMTOM_API_KEY` repository secret, or paste it in **Settings → Traffic** in the app. Then use **Test connection** in the app to check it.
+
+The app uses Raster Flow tiles (`relative0-dark`: green = free flow, orange = moderate, red = heavy, dark red = severe), Raster Incident tiles (`s0-dark`) and the Incident Details v5 API for the list. It refreshes tiles and incidents on your interval (default 120 s) and labels data **LIVE** only when the last successful refresh is recent. Otherwise it shows **STALE** with the age, or *unavailable*. Traffic data is **never** generated by the app.
+
+**Security notes**
+
+* Any `VITE_*` value is embedded in the public JavaScript. Only use browser-safe keys that are **domain-restricted**.
+* If a provider requires a private secret, don't put it in the frontend. Deploy a tiny proxy (for example a free Cloudflare Worker) and set `VITE_TRAFFIC_PROXY_URL`. HCT then calls `<proxy>/traffic/...` with the same paths as `api.tomtom.com` and sends no key. Example Worker:
+
+```js
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const target = new URL('https://api.tomtom.com' + url.pathname + url.search);
+    target.searchParams.set('key', env.TOMTOM_KEY); // secret stays on the server
+    const res = await fetch(target, { cf: { cacheTtl: 60 } });
+    const out = new Response(res.body, res);
+    out.headers.set('Access-Control-Allow-Origin', 'https://<username>.github.io');
+    return out;
+  },
+};
+```
+
+## 13. Application limitations
+
+* **Phone GPS is not a certified timing device.** Results are not Dragy measurements and may differ materially from dedicated 10–25 Hz GNSS devices. Most phones give about 1 fix per second through the browser. The rate is set by the device and OS and is not guaranteed.
+* **Honest maths:** missing samples are never filled in. A gap longer than 2 s inside a run makes that attempt invalid. A threshold crossing is interpolated only between adjacent valid samples ≤ 1 s apart (you can configure this), and the result is marked *est.*. Otherwise the conservative sample time is used. Runs with gaps, poor accuracy or position-derived speed are flagged. The smoothed display speed is never used for results.
+* **Background:** mobile browsers may pause GPS (and Nova) when the screen locks or the app is backgrounded. Recording cannot be guaranteed in the background. HCT asks for a screen wake lock where supported, and you should keep it in the foreground.
+* **Storage:** all data lives in this browser's IndexedDB. It is lost if you clear site data, use private browsing or switch devices without a **JSON backup**. HCT requests persistent storage, but browsers may still evict data.
+* **Offline:** once installed, the app interface loads offline. Live traffic and maps you haven't already viewed need internet. GPS can still work without mobile data if the phone gets satellite fixes.
+* **G-meter:** GPS-derived g is approximate at 1 Hz. Sensor mode needs a fixed mount and calibration, and iOS asks for motion permission.
+* **Nova:** uses the device's built-in speech voices, so the voice differs by phone. iOS only allows speech after the first tap in the app. Nova is a browser port of the Nova AI assistant's voice and personality. The original Python features (local LLM, Whisper, Kokoro TTS) can't run on a static website.
+* **Vibration** is not supported on iOS Safari.
+* Location history is never uploaded. Only map tile and traffic requests for the area you view go to those providers.
+
+## Testing
+
+* `npm test` runs 40 unit tests with **synthetic fixtures (tests only)**: unit conversion, haversine distance, GPS validation and rejection, derived speed, jitter suppression, gap handling, EMA filtering, 0–100 / 60–100 / custom / 1/8 & 1/4 mile analysis, conservative timing at 1 Hz, dropout invalidation, auto-detection, lap timing, G-force maths and Nova threshold hysteresis.
+* The app was also checked end to end in headless Chrome at 390×844 (portrait), 844×390 (landscape) and 1280×800. Those checks covered every route, vehicle create / edit / duplicate / delete, IndexedDB persistence across reloads, trip recording and summary, backup → delete all → restore, vehicle-filtered history, GPS denied, GPS unsupported, service worker registration, the manifest and icons under a GitHub Pages sub-path.
+
+---
+
+Henry's Car Telemetry · Know Your Car. Measure Its Performance.

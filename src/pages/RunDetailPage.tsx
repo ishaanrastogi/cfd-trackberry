@@ -1,0 +1,140 @@
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../database/db';
+import { deleteRun, getRunSamples, personalBest } from '../database/repo';
+import { useSettings } from '../hooks/settings';
+import { XYChart } from '../components/Charts';
+import { ResultCard } from '../components/ResultCard';
+import { RouteMap } from '../components/RouteMap';
+import { Banner, EmptyState, Modal, QualityChip, Tile, toast } from '../components/ui';
+import { IconBack, IconDownload, IconFlag, IconShare, IconTrash } from '../components/Icons';
+import { GPS_DISCLAIMER } from '../components/SafetyNotice';
+import { nodeToPng, savePng, sharePng } from '../services/share';
+import { fmtDateTime } from '../utils/format';
+import { speedFromKmh, speedLabel } from '../utils/units';
+import { accelTime, speedDistance, speedTime } from '../utils/series';
+import { downloadText, toCsv } from '../utils/csv';
+import { modSummary, vehicleTitle } from '../utils/vehicleSummary';
+
+export default function RunDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { settings } = useSettings();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const data = useLiveQuery(async () => {
+    if (!id) return null;
+    const run = await db.runs.get(id);
+    if (!run) return null;
+    const [samples, vehicle, mods, allRuns] = await Promise.all([
+      getRunSamples(id),
+      run.vehicleId ? db.vehicles.get(run.vehicleId) : Promise.resolve(undefined),
+      run.vehicleId ? db.modifications.where('vehicleId').equals(run.vehicleId).toArray() : Promise.resolve([]),
+      db.runs.where('testId').equals(run.testId).toArray(),
+    ]);
+    return { run, samples, vehicle: vehicle ?? null, mods, allRuns };
+  }, [id]);
+  if (data === undefined) return <div className="page muted">Loading…</div>;
+  if (data === null) return <div className="page"><EmptyState icon={<IconFlag />} title="Run not found" action={<Link className="btn" to="/history">Back</Link>} /></div>;
+  const { run, samples, vehicle, mods, allRuns } = data;
+  const r = run.result;
+  const u = settings.speedUnit;
+  const pb = personalBest(allRuns, run.vehicleId, run.testId);
+  const isPb = pb?.id === run.id;
+  const t0 = r.startT ?? samples[0]?.t ?? run.startedAt;
+  const chartSamples = samples.map((s) => ({ t: s.t, speed: s.speed }));
+  const fmtKmh = (k: number | null) => (k == null ? '--' : `${speedFromKmh(k, u).toFixed(1)}`);
+  const filename = `HCT-${run.testName.replace(/[^\w]+/g, '_')}-${new Date(run.startedAt).toISOString().slice(0, 10)}.png`;
+
+  const doShare = async (mode: 'share' | 'save') => {
+    if (!cardRef.current) return;
+    setBusy(true);
+    try {
+      const blob = await nodeToPng(cardRef.current);
+      if (mode === 'save') { savePng(blob, filename); toast('Image saved'); }
+      else { const res = await sharePng(blob, filename, "Henry's Car Telemetry", `${run.testName}: ${r.elapsedS?.toFixed(2)} s`); if (res === 'downloaded') toast('Sharing not supported — image downloaded'); }
+    } catch (e) {
+      toast(`Export failed: ${(e as Error).message}`);
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="page">
+      <div className="row">
+        <button className="icon-btn" onClick={() => navigate(-1)} aria-label="Back"><IconBack /></button>
+        <div className="grow">
+          <h1 className="page-title" style={{ fontSize: 20 }}>{run.testName} {isPb && <span className="pb-badge" style={{ verticalAlign: 'middle' }}>PB</span>}</h1>
+          <div className="page-sub">{fmtDateTime(run.startedAt)} · {vehicle ? vehicleTitle(vehicle) : 'No vehicle'} · {run.mode}</div>
+        </div>
+        <button className="icon-btn" onClick={() => setConfirm(true)} aria-label="Delete run"><IconTrash /></button>
+      </div>
+
+      {!r.completed && <Banner kind="warn"><strong>Incomplete run.</strong> {r.failureReason}</Banner>}
+
+      <div className="tiles">
+        <Tile label="Elapsed" value={r.elapsedS != null ? r.elapsedS.toFixed(2) : '--'} unit="s" sub={r.startEstimated || r.endEstimated ? `${[r.startEstimated && 'start', r.endEstimated && 'finish'].filter(Boolean).join(' & ')} interpolated (est.)` : 'sample timestamps'} />
+        <Tile label="Trap speed" value={fmtKmh(r.trapSpeedKmh)} unit={speedLabel(u)} />
+        <Tile label="Start → finish" value={`${fmtKmh(r.startSpeedKmh)} → ${fmtKmh(r.endSpeedKmh)}`} unit={speedLabel(u)} />
+        <Tile label="Distance" value={r.distanceM != null ? r.distanceM.toFixed(1) : '--'} unit="m" />
+        <Tile label="Peak speed" value={fmtKmh(r.peakSpeedKmh)} unit={speedLabel(u)} />
+        <Tile label="Accel avg / peak" value={`${r.avgAccelMs2 != null ? (r.avgAccelMs2 / 9.80665).toFixed(2) : '--'} / ${r.peakAccelMs2 != null ? (r.peakAccelMs2 / 9.80665).toFixed(2) : '--'}`} unit="g" />
+      </div>
+
+      <div className="card">
+        <div className="row-between"><div className="card-title" style={{ margin: 0 }}>Data quality</div><QualityChip grade={r.quality.grade} /></div>
+        <dl className="kv" style={{ marginTop: 10 }}>
+          <dt>Score</dt><dd>{r.quality.score}/100</dd>
+          <dt>GPS accuracy (avg / worst)</dt><dd>{r.quality.avgAccuracy.toFixed(1)} / {r.quality.worstAccuracy.toFixed(1)} m</dd>
+          <dt>Sample interval (avg)</dt><dd>{r.quality.avgIntervalS.toFixed(3)} s ({r.quality.avgIntervalS > 0 ? (1 / r.quality.avgIntervalS).toFixed(1) : '--'} Hz)</dd>
+          <dt>Largest gap</dt><dd>{r.quality.maxGapS.toFixed(2)} s</dd>
+          <dt>Samples in run</dt><dd>{r.quality.sampleCount}</dd>
+          <dt>Position-derived speed samples</dt><dd>{r.quality.derivedSpeedSamples}</dd>
+        </dl>
+        {r.quality.issues.length > 0 && <ul className="small muted" style={{ margin: '10px 0 0', paddingLeft: 18 }}>{r.quality.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
+      </div>
+
+      {r.splits.length > 0 && (
+        <div className="card">
+          <div className="card-title">Splits</div>
+          <table className="split-table"><thead><tr><th>Split</th><th className="num">Time</th><th></th></tr></thead><tbody>
+            {r.splits.map((s) => <tr key={s.label}><td>{s.label}</td><td className="num">{s.elapsedS.toFixed(2)} s</td><td className="tiny dim">{s.estimated ? 'est.' : ''}</td></tr>)}
+          </tbody></table>
+        </div>
+      )}
+
+      <div className="card"><div className="card-title">Speed vs time</div><XYChart series={[{ label: 'Speed', points: speedTime(chartSamples, t0, u) }]} xLabel="s" yLabel={speedLabel(u)} fill /></div>
+      <div className="card"><div className="card-title">Speed vs distance</div><XYChart series={[{ label: 'Speed', points: speedDistance(chartSamples, t0, u) }]} xLabel="m" yLabel={speedLabel(u)} /></div>
+      <div className="card"><div className="card-title">Acceleration vs time</div><XYChart series={[{ label: 'Accel', points: accelTime(chartSamples, t0) }]} xLabel="s" yLabel="g" /><div className="tiny dim">Raw sample-to-sample acceleration; noisy at low GPS rates.</div></div>
+      {samples.length > 1 && <RouteMap points={samples.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed }))} height={200} />}
+
+      {r.completed && (
+        <div className="card">
+          <div className="card-title">Share card</div>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <ResultCard ref={cardRef} run={run} vehicle={vehicle} isPb={isPb} modSummary={modSummary(vehicle, mods)} unit={u} />
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn btn-primary grow" disabled={busy} onClick={() => doShare('share')}><IconShare /> Share</button>
+            <button className="btn grow" disabled={busy} onClick={() => doShare('save')}><IconDownload /> Save PNG</button>
+          </div>
+        </div>
+      )}
+
+      <div className="row">
+        <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `hct-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
+        <button className="btn grow" onClick={() => downloadText(JSON.stringify({ app: "Henry's Car Telemetry", run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2), `hct-run-${run.id}.json`, 'application/json')}><IconDownload /> JSON</button>
+        <Link className="btn grow" to={`/history/compare?ids=${run.id}${pb && pb.id !== run.id ? ',' + pb.id : ''}`}>Compare</Link>
+      </div>
+      <div className="tiny dim">{GPS_DISCLAIMER}</div>
+
+      {confirm && (
+        <Modal title="Delete run?" onClose={() => setConfirm(false)}>
+          <p className="small muted">This permanently removes this run and its GPS samples.</p>
+          <div className="row" style={{ marginTop: 14 }}><button className="btn grow" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger grow" onClick={async () => { await deleteRun(run.id); toast('Run deleted'); navigate('/history'); }}>Delete</button></div>
+        </Modal>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,275 @@
+import { useEffect, useRef, useState } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import { type GeoJSONSource, type Map as MLMap, type RasterTileSource } from 'maplibre-gl';
+import type * as GeoJSON from 'geojson';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import '../services/maplibreSetup';
+import type { MapStyleId } from '../types';
+import { styleUrl } from '../services/mapStyles';
+import { fetchIncidents, flowTileUrl, incidentTileUrl, isTrafficConfigured, type TrafficConfig, type TrafficIncident, TrafficError } from '../services/traffic';
+
+export interface TrafficStatus {
+  lastSuccess: number | null;
+  lastAttempt: number | null;
+  lastError: string | null;
+  incidents: TrafficIncident[];
+  incidentsFetchedAt: number | null;
+}
+
+interface Props {
+  position: { lat: number; lon: number; accuracy: number } | null;
+  heading: number | null;
+  route: [number, number][][];
+  follow: boolean;
+  onFollowChange: (f: boolean) => void;
+  mapStyle: MapStyleId;
+  maptilerKey: string;
+  traffic: TrafficConfig & { enabled: boolean; incidents: boolean; refreshS: number; online: boolean };
+  onTrafficStatus?: (s: TrafficStatus) => void;
+  onMapError?: (msg: string | null) => void;
+  recenterSignal?: number;
+}
+
+const ROUTE_SRC = 'hct-route';
+const ACC_SRC = 'hct-accuracy';
+
+function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): GeoJSON.Feature<GeoJSON.Polygon> {
+  const coords: [number, number][] = [];
+  const dLat = radiusM / 111320;
+  const dLon = radiusM / (111320 * Math.cos((lat * Math.PI) / 180));
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    coords.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
+  }
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [coords] } };
+}
+
+function firstSymbolLayer(map: MLMap): string | undefined {
+  return map.getStyle().layers?.find((l) => l.type === 'symbol')?.id;
+}
+
+export function LiveMap(props: Props) {
+  const { position, heading, route, follow, onFollowChange, mapStyle, maptilerKey, traffic, onTrafficStatus, onMapError, recenterSignal } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MLMap | null>(null);
+  const markerRef = useRef<maplibregl.Marker | null>(null);
+  const markerEl = useRef<HTMLDivElement | null>(null);
+  const followRef = useRef(follow);
+  const [styleReady, setStyleReady] = useState(0);
+  const statusRef = useRef<TrafficStatus>({ lastSuccess: null, lastAttempt: null, lastError: null, incidents: [], incidentsFetchedAt: null });
+  const bustRef = useRef(Date.now());
+  followRef.current = follow;
+
+  const emit = () => onTrafficStatus?.({ ...statusRef.current });
+
+  // ---- Init map once ----
+  useEffect(() => {
+    if (!host.current) return;
+    let map: MLMap;
+    try {
+      map = new maplibregl.Map({
+        container: host.current,
+        style: styleUrl(mapStyle, maptilerKey),
+        center: position ? [position.lon, position.lat] : [0, 20],
+        zoom: position ? 15 : 1.5,
+        attributionControl: { compact: true },
+        pitchWithRotate: false,
+        dragRotate: false,
+        fadeDuration: 0,
+      });
+    } catch (e) {
+      onMapError?.(`Map could not start: ${(e as Error).message}. WebGL may be unavailable.`);
+      return;
+    }
+    mapRef.current = map;
+    map.touchZoomRotate.disableRotation();
+    map.on('style.load', () => setStyleReady((n) => n + 1));
+    map.on('dragstart', () => { if (followRef.current) onFollowChange(false); });
+    map.on('error', (e: maplibregl.ErrorEvent & { sourceId?: string }) => {
+      const sid = e.sourceId;
+      if (sid === 'tt-flow' || sid === 'tt-incidents') {
+        const status = (e.error as Error & { status?: number })?.status;
+        statusRef.current.lastError = status === 403 || status === 401
+          ? 'Traffic API key rejected (invalid, wrong domain or product not enabled).'
+          : status === 429 ? 'Traffic API rate limit reached.' : 'Traffic tiles failed to load.';
+        emit();
+      } else if (!sid) {
+        onMapError?.('Map style failed to load. Check your connection.');
+      }
+    });
+    map.on('sourcedata', (e) => {
+      if ((e.sourceId === 'tt-flow') && e.isSourceLoaded && e.tile) {
+        statusRef.current.lastSuccess = Date.now();
+        statusRef.current.lastError = null;
+        emit();
+      }
+    });
+    map.on('load', () => onMapError?.(null));
+
+    const el = document.createElement('div');
+    el.className = 'veh-marker';
+    el.innerHTML = '<div class="puck"></div>';
+    markerEl.current = el;
+    markerRef.current = new maplibregl.Marker({ element: el, rotationAlignment: 'map' });
+
+    return () => { map.remove(); mapRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---- Style changes ----
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setStyle(styleUrl(mapStyle, maptilerKey));
+  }, [mapStyle, maptilerKey]);
+
+  // ---- (Re)install our layers whenever a style finished loading ----
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
+    const before = firstSymbolLayer(map);
+    if (!map.getSource(ACC_SRC)) {
+      map.addSource(ACC_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'hct-acc-fill', type: 'fill', source: ACC_SRC, paint: { 'fill-color': '#e10600', 'fill-opacity': 0.1 } });
+      map.addLayer({ id: 'hct-acc-line', type: 'line', source: ACC_SRC, paint: { 'line-color': '#e10600', 'line-opacity': 0.35, 'line-width': 1 } });
+    }
+    if (!map.getSource(ROUTE_SRC)) {
+      map.addSource(ROUTE_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'hct-route-glow', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#e10600', 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } });
+      map.addLayer({ id: 'hct-route', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff2a1f', 'line-width': 4 } });
+    }
+    installTraffic(map, before);
+    updateRoute();
+    updateAccuracy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [styleReady]);
+
+  // ---- Traffic layers ----
+  const trafficActive = traffic.enabled && isTrafficConfigured(traffic) && traffic.online;
+  function installTraffic(map: MLMap, before?: string) {
+    const cfg: TrafficConfig = { key: traffic.key, proxyUrl: traffic.proxyUrl, version: traffic.version };
+    for (const id of ['tt-incidents', 'tt-flow']) {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    }
+    if (!trafficActive) return;
+    statusRef.current.lastAttempt = Date.now();
+    map.addSource('tt-flow', { type: 'raster', tiles: [flowTileUrl(cfg, bustRef.current)], tileSize: 256, maxzoom: 22, attribution: 'Traffic © TomTom' });
+    map.addLayer({ id: 'tt-flow', type: 'raster', source: 'tt-flow', paint: { 'raster-opacity': 0.9 } }, map.getLayer('hct-acc-fill') ? 'hct-acc-fill' : before);
+    if (traffic.incidents) {
+      map.addSource('tt-incidents', { type: 'raster', tiles: [incidentTileUrl(cfg, bustRef.current)], tileSize: 256, maxzoom: 22 });
+      map.addLayer({ id: 'tt-incidents', type: 'raster', source: 'tt-incidents' }, map.getLayer('hct-acc-fill') ? 'hct-acc-fill' : before);
+    }
+  }
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
+    installTraffic(map, firstSymbolLayer(map));
+    if (!trafficActive) emit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trafficActive, traffic.incidents, traffic.key, traffic.proxyUrl, traffic.version]);
+
+  // Periodic refresh of traffic tiles and incident list.
+  useEffect(() => {
+    if (!trafficActive) return;
+    const cfg: TrafficConfig = { key: traffic.key, proxyUrl: traffic.proxyUrl, version: traffic.version };
+    const ctrl = new AbortController();
+    const refreshIncidents = async () => {
+      const map = mapRef.current;
+      if (!map || !traffic.incidents || map.getZoom() < 9) return;
+      const b = map.getBounds();
+      // Keep the bbox within the API's 10,000 km² limit by clamping around the centre.
+      const c = map.getCenter();
+      const half = 0.4;
+      const bbox: [number, number, number, number] = [
+        Math.max(b.getWest(), c.lng - half), Math.max(b.getSouth(), c.lat - half),
+        Math.min(b.getEast(), c.lng + half), Math.min(b.getNorth(), c.lat + half),
+      ];
+      try {
+        const list = await fetchIncidents(cfg, bbox, ctrl.signal);
+        statusRef.current.incidents = list;
+        statusRef.current.incidentsFetchedAt = Date.now();
+        emit();
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+        statusRef.current.lastError = e instanceof TrafficError ? e.message : 'Could not load traffic incidents.';
+        emit();
+      }
+    };
+    const refresh = () => {
+      const map = mapRef.current;
+      if (!map) return;
+      bustRef.current = Date.now();
+      statusRef.current.lastAttempt = Date.now();
+      (map.getSource('tt-flow') as RasterTileSource | undefined)?.setTiles([flowTileUrl(cfg, bustRef.current)]);
+      (map.getSource('tt-incidents') as RasterTileSource | undefined)?.setTiles([incidentTileUrl(cfg, bustRef.current)]);
+      void refreshIncidents();
+    };
+    const first = window.setTimeout(refreshIncidents, 1500);
+    const id = window.setInterval(refresh, Math.max(30, traffic.refreshS) * 1000);
+    return () => { window.clearInterval(id); window.clearTimeout(first); ctrl.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trafficActive, traffic.refreshS, traffic.incidents, traffic.key, traffic.proxyUrl, traffic.version]);
+
+  // ---- Route ----
+  function updateRoute() {
+    const src = mapRef.current?.getSource(ROUTE_SRC) as GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({
+      type: 'FeatureCollection',
+      features: route.filter((seg) => seg.length > 1).map((seg) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: seg } })),
+    });
+  }
+  useEffect(updateRoute, [route]);
+
+  // ---- Accuracy circle ----
+  function updateAccuracy() {
+    const src = mapRef.current?.getSource(ACC_SRC) as GeoJSONSource | undefined;
+    if (!src) return;
+    src.setData({ type: 'FeatureCollection', features: position ? [circlePolygon(position.lat, position.lon, position.accuracy)] : [] });
+  }
+
+  // ---- Marker & follow ----
+  useEffect(() => {
+    const map = mapRef.current;
+    const marker = markerRef.current;
+    if (!map || !marker || !markerEl.current) return;
+    updateAccuracy();
+    if (!position) { marker.remove(); return; }
+    marker.setLngLat([position.lon, position.lat]);
+    if (!(marker as unknown as { _map?: MLMap })._map) marker.addTo(map);
+    if (heading != null) {
+      if (!markerEl.current.querySelector('.arrow')) {
+        markerEl.current.innerHTML = '<svg class="arrow" viewBox="0 0 40 40"><path d="M20 3 L33 35 L20 28 L7 35 Z" fill="#e10600" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+      }
+      marker.setRotation(heading);
+    } else if (!markerEl.current.querySelector('.puck')) {
+      markerEl.current.innerHTML = '<div class="puck"></div>';
+      marker.setRotation(0);
+    }
+    if (followRef.current) {
+      const z = map.getZoom() < 13 ? 16 : map.getZoom();
+      map.easeTo({ center: [position.lon, position.lat], zoom: z, duration: 600, essential: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [position?.lat, position?.lon, position?.accuracy, heading]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !recenterSignal || !position) return;
+    map.easeTo({ center: [position.lon, position.lat], zoom: Math.max(map.getZoom(), 16), duration: 500 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recenterSignal]);
+
+  // Resize when container changes (layout toggle / fullscreen).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !host.current || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(host.current);
+    return () => ro.disconnect();
+  }, []);
+
+  return <div ref={host} className="map-host" aria-label="Live map" />;
+}

@@ -1,0 +1,210 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useSettings } from '../hooks/settings';
+import { useInstallPrompt } from '../hooks/misc';
+import { Banner, Modal, Segmented, Switch, toast } from '../components/ui';
+import { IconChevron, IconDownload, IconUpload, IconTrash, IconTraffic } from '../components/Icons';
+import { LogoMark } from '../components/Logo';
+import { GPS_DISCLAIMER, SAFETY_TEXT, TRACK_TEXT } from '../components/SafetyNotice';
+import { createBackup, deleteAllData, restoreBackup } from '../database/backup';
+import { db, requestPersistentStorage } from '../database/db';
+import { downloadText, toCsv } from '../utils/csv';
+import { alertEvent } from '../services/alerts';
+import { MAP_STYLES } from '../services/mapStyles';
+import { APP_NAME, APP_TAGLINE, APP_VERSION, ENV } from '../services/config';
+import { SMOOTHING_LABEL, SMOOTHING_TAU } from '../utils/filters';
+import type { MapStyleId, SmoothingMode } from '../types';
+import { Footer } from '../components/Layout';
+import { NovaSettings } from '../components/NovaSettings';
+
+function Row({ t, d, children }: { t: string; d?: string; children: React.ReactNode }) {
+  return <div className="setting-row"><div className="grow"><div className="t">{t}</div>{d && <div className="d">{d}</div>}</div>{children}</div>;
+}
+
+export default function SettingsPage() {
+  const { settings: s, update, reset, maptilerKey } = useSettings();
+  const install = useInstallPrompt();
+  const navigate = useNavigate();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [storage, setStorage] = useState<{ usage?: number; quota?: number; persisted?: boolean } | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const est = await navigator.storage?.estimate?.();
+      const persisted = await navigator.storage?.persisted?.();
+      setStorage({ usage: est?.usage, quota: est?.quota, persisted });
+    })().catch(() => undefined);
+  }, []);
+
+  const doBackup = async () => {
+    const b = await createBackup();
+    downloadText(JSON.stringify(b), `henrys-car-telemetry-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    toast('Backup downloaded');
+  };
+  const doRestore = async (f: File) => {
+    try {
+      const json = JSON.parse(await f.text());
+      const res = await restoreBackup(json, restoreMode);
+      const row = await db.settings.get('app');
+      if (row?.value) update({ ...(row.value as object) });
+      toast(`Restored ${res.vehicles} vehicles, ${res.trips} trips, ${res.runs} runs`);
+    } catch (e) {
+      toast(`Restore failed: ${(e as Error).message}`);
+    }
+  };
+  const exportAllCsv = async () => {
+    const [vehicles, trips, runs] = await Promise.all([db.vehicles.toArray(), db.trips.toArray(), db.runs.toArray()]);
+    const vn = (id: string | null) => vehicles.find((v) => v.id === id)?.nickname ?? '';
+    downloadText(toCsv(vehicles.map((v) => ({ id: v.id, nickname: v.nickname, make: v.make, model: v.model, variant: v.variant, year: v.year ?? '', condition: v.condition, mod_profile: v.modProfile, engine_code: v.engineCode, transmission: v.transmission }))), 'hct-vehicles.csv', 'text/csv');
+    downloadText(toCsv(trips.filter((t) => t.notes !== '__draft__').map((t) => ({ id: t.id, vehicle: vn(t.vehicleId), name: t.name, started: new Date(t.startedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1) }))), 'hct-trips.csv', 'text/csv');
+    downloadText(toCsv(runs.map((r) => ({ id: r.id, vehicle: vn(r.vehicleId), test: r.testName, date: new Date(r.startedAt).toISOString(), completed: r.result.completed, elapsed_s: r.result.elapsedS ?? '', trap_kmh: r.result.trapSpeedKmh ?? '', quality: r.result.quality.grade }))), 'hct-runs.csv', 'text/csv');
+    toast('CSV files downloaded');
+  };
+
+  const mb = (n?: number) => (n == null ? '?' : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+  return (
+    <div className="page">
+      <div><h1 className="page-title">Settings</h1><div className="page-sub">{APP_NAME}</div></div>
+
+      <div className="card">
+        <div className="card-title">Units</div>
+        <Row t="Speed"><div style={{ width: 150 }}><Segmented ariaLabel="Speed unit" value={s.speedUnit} onChange={(v) => update({ speedUnit: v })} options={[{ value: 'kmh', label: 'km/h' }, { value: 'mph', label: 'mph' }]} /></div></Row>
+        <Row t="Distance"><div style={{ width: 150 }}><Segmented ariaLabel="Distance unit" value={s.distanceUnit} onChange={(v) => update({ distanceUnit: v })} options={[{ value: 'km', label: 'km' }, { value: 'mi', label: 'miles' }]} /></div></Row>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Speedometer & GPS</div>
+        <div className="field" style={{ paddingBottom: 12 }}>
+          <div className="label">Speedometer smoothing</div>
+          <Segmented<SmoothingMode> ariaLabel="Smoothing" value={s.smoothing} onChange={(v) => update({ smoothing: v })} options={(Object.keys(SMOOTHING_LABEL) as SmoothingMode[]).map((k) => ({ value: k, label: SMOOTHING_LABEL[k] }))} />
+          <div className="help">Time-aware exponential moving average (τ = {SMOOTHING_TAU[s.smoothing]} s). Affects the displayed speed only — recorded and performance data always use raw GPS speed.</div>
+        </div>
+        <div className="field" style={{ paddingBottom: 12 }}>
+          <div className="label">GPS accuracy threshold: {s.accuracyThresholdM} m</div>
+          <input type="range" min={5} max={100} step={5} value={s.accuracyThresholdM} onChange={(e) => update({ accuracyThresholdM: Number(e.target.value) })} aria-label="GPS accuracy threshold" />
+          <div className="help">Fixes with worse reported accuracy are rejected.</div>
+        </div>
+        <Row t="Keep screen awake" d="Uses the Screen Wake Lock API where supported."><Switch checked={s.keepScreenAwake} onChange={(v) => update({ keepScreenAwake: v })} label="Keep screen awake" /></Row>
+        <Row t="G-force meter" d="Show the G-meter on LIVE and in Track mode."><Switch checked={s.showGMeter} onChange={(v) => update({ showGMeter: v })} label="G-force meter" /></Row>
+        <Row t="Show diagnostics" d="Raw / filtered speed, coordinates and rejection info on LIVE."><Switch checked={s.showDiagnostics} onChange={(v) => update({ showDiagnostics: v })} label="Diagnostics" /></Row>
+      </div>
+
+      <NovaSettings />
+
+      <div className="card">
+        <div className="card-title">Performance testing</div>
+        <div className="field" style={{ paddingBottom: 12 }}>
+          <div className="label">Launch detection threshold: {s.launchThresholdKmh} km/h</div>
+          <input type="range" min={0.5} max={5} step={0.5} value={s.launchThresholdKmh} onChange={(e) => update({ launchThresholdKmh: Number(e.target.value) })} aria-label="Launch threshold" />
+        </div>
+        <div className="field" style={{ paddingBottom: 12 }}>
+          <div className="label">Max interpolation gap: {s.maxInterpolationGapS.toFixed(1)} s</div>
+          <input type="range" min={0} max={1.5} step={0.1} value={s.maxInterpolationGapS} onChange={(e) => update({ maxInterpolationGapS: Number(e.target.value) })} aria-label="Max interpolation gap" />
+          <div className="help">Threshold crossings are only estimated between valid samples at most this far apart (flagged "est."). Set 0 to disable estimates entirely (results use conservative sample times).</div>
+        </div>
+        <Row t="Sound alerts" d="Beeps when armed, at launch and at finish."><div className="row"><button className="btn btn-sm btn-ghost" onClick={() => alertEvent('finish', { sound: true, vibration: false })}>Test</button><Switch checked={s.soundAlerts} onChange={(v) => update({ soundAlerts: v })} label="Sound alerts" /></div></Row>
+        <Row t="Vibration alerts" d={'vibrate' in navigator ? 'Supported on this device.' : 'Not supported by this browser (e.g. iOS Safari).'}><div className="row"><button className="btn btn-sm btn-ghost" onClick={() => alertEvent('finish', { sound: false, vibration: true })}>Test</button><Switch checked={s.vibrationAlerts} onChange={(v) => update({ vibrationAlerts: v })} label="Vibration alerts" /></div></Row>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Map & traffic</div>
+        <div className="field" style={{ paddingBottom: 12 }}>
+          <div className="label">Map style</div>
+          <Segmented<MapStyleId> ariaLabel="Map style" value={s.mapStyle} onChange={(v) => update({ mapStyle: v })} options={MAP_STYLES.map((m) => ({ value: m.id, label: m.label, disabled: m.requiresKey && !maptilerKey }))} />
+        </div>
+        <div className="field" style={{ paddingBottom: 12 }}>
+          <label htmlFor="mtkey">MapTiler API key (satellite / hybrid)</label>
+          <input id="mtkey" className="input" type="password" autoComplete="off" value={s.maptilerKey} onChange={(e) => update({ maptilerKey: e.target.value })} placeholder={ENV.maptilerKey ? 'Using key from build configuration' : 'Optional'} />
+          <div className="help">Stored only in this browser. Restrict the key to your website domain in the MapTiler dashboard.</div>
+        </div>
+        <Link to="/settings/traffic" className="list-item"><IconTraffic width={20} height={20} className="red" /><div className="grow"><div className="li-title">Traffic provider</div><div className="li-sub">TomTom key, overlay, incidents, refresh interval</div></div><IconChevron width={18} height={18} /></Link>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Appearance</div>
+        <Row t="Theme"><div style={{ width: 180 }}><Segmented ariaLabel="Theme" value={s.theme} onChange={(v) => update({ theme: v })} options={[{ value: 'dark', label: 'Carbon' }, { value: 'midnight', label: 'Midnight' }]} /></div></Row>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Data backup & restore</div>
+        <Banner kind="warn">All data is stored only in this browser (IndexedDB). It can be lost if you clear browser data, uninstall the app, use private browsing, or change devices. Export a backup regularly.</Banner>
+        <div className="col" style={{ marginTop: 12 }}>
+          <button className="btn btn-block" onClick={doBackup}><IconDownload /> Export JSON backup</button>
+          <div className="row">
+            <select className="select" style={{ width: 150 }} value={restoreMode} onChange={(e) => setRestoreMode(e.target.value as 'merge' | 'replace')} aria-label="Restore mode">
+              <option value="merge">Merge</option>
+              <option value="replace">Replace all</option>
+            </select>
+            <button className="btn grow" onClick={() => fileRef.current?.click()}><IconUpload /> Restore backup</button>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doRestore(f); e.target.value = ''; }} />
+          </div>
+          <button className="btn btn-block" onClick={exportAllCsv}><IconDownload /> Export CSV (vehicles, trips, runs)</button>
+          {storage && <div className="tiny dim">Storage used {mb(storage.usage)} of {mb(storage.quota)} · persistent: {storage.persisted ? 'yes' : 'no'} {!storage.persisted && <button className="btn btn-sm btn-ghost" onClick={async () => { const ok = await requestPersistentStorage(); toast(ok ? 'Persistent storage granted' : 'Browser declined persistent storage'); setStorage((x) => ({ ...x, persisted: !!ok })); }}>Request</button>}</div>}
+          <button className="btn btn-danger btn-block" onClick={() => setConfirmDelete(true)}><IconTrash /> Delete all data</button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Install app</div>
+        {install.installed ? <p className="small muted">Installed — running as an app.</p>
+          : install.canPrompt ? <button className="btn btn-primary btn-block" onClick={() => void install.prompt()}>Install Henry&apos;s Car Telemetry</button>
+          : install.isIos ? <p className="small muted">On iPhone/iPad: open in Safari, tap Share, then “Add to Home Screen”.</p>
+          : <p className="small muted">Use your browser menu’s “Install app” / “Add to Home screen”. After installation the interface loads offline.</p>}
+      </div>
+
+      <div className="card">
+        <div className="card-title">Privacy</div>
+        <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+          <li>No account, no analytics, no tracking. Your location history never leaves this device unless you export it.</li>
+          <li>Map tiles are requested from the map provider for the area you view (this reveals the approximate map area to the provider, as with any web map).</li>
+          <li>When traffic is enabled, tile and incident requests for the visible map area are sent to TomTom (or your proxy).</li>
+          <li>API keys you enter are stored only in this browser.</li>
+        </ul>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Measurement limitations</div>
+        <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+          <li>{GPS_DISCLAIMER}</li>
+          <li>Phone GPS usually updates about once per second (some devices faster); the rate is controlled by the device and browser and is not guaranteed.</li>
+          <li>Accuracy degrades near tall buildings, tunnels, trees and under bridges. Runs with gaps or poor accuracy are flagged.</li>
+          <li>Mobile browsers may pause GPS when the screen locks or the browser is in the background. Keep the app in the foreground while recording.</li>
+          <li>Live traffic and maps need an internet connection; GPS can work without mobile data if the device gets satellite fixes.</li>
+        </ul>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Safety</div>
+        <p className="small muted" style={{ lineHeight: 1.5 }}>{SAFETY_TEXT} {TRACK_TEXT}</p>
+        <button className="btn btn-sm btn-ghost" style={{ marginTop: 8 }} onClick={() => { update({ safetyAcknowledged: false }); navigate('/live'); }}>Show safety notice again</button>
+      </div>
+
+      <div className="card">
+        <div className="card-title">About</div>
+        <div className="row" style={{ gap: 14 }}>
+          <LogoMark size={56} />
+          <div>
+            <div style={{ fontWeight: 800 }}>{APP_NAME}</div>
+            <div className="small muted">{APP_TAGLINE}</div>
+            <div className="tiny dim">Version {APP_VERSION} · Maps: OpenFreeMap / OpenStreetMap contributors{maptilerKey ? ', MapTiler' : ''} · Traffic: TomTom (when configured)</div>
+          </div>
+        </div>
+        <button className="btn btn-sm btn-ghost" style={{ marginTop: 12 }} onClick={() => { reset(); toast('Settings reset to defaults'); }}>Reset settings</button>
+      </div>
+
+      {confirmDelete && (
+        <Modal title="Delete all data?" onClose={() => setConfirmDelete(false)}>
+          <p className="small muted">This permanently deletes every vehicle, trip, performance run and setting stored by Henry&apos;s Car Telemetry in this browser. This cannot be undone.</p>
+          <div className="row" style={{ marginTop: 14 }}>
+            <button className="btn grow" onClick={() => setConfirmDelete(false)}>Cancel</button>
+            <button className="btn btn-danger grow" onClick={async () => { await deleteAllData(); update({ activeVehicleId: null }); setConfirmDelete(false); toast('All data deleted'); }}>Delete everything</button>
+          </div>
+        </Modal>
+      )}
+      <Footer />
+    </div>
+  );
+}

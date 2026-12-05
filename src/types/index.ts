@@ -1,0 +1,294 @@
+// Core domain types for Henry's Car Telemetry.
+
+export type SpeedUnit = 'kmh' | 'mph';
+export type DistanceUnit = 'km' | 'mi';
+export type SmoothingMode = 'responsive' | 'balanced' | 'extra';
+export type MapStyleId = 'dark' | 'standard' | 'satellite';
+export type ThemeMode = 'dark' | 'midnight';
+export type TrafficApiVersion = 'v1' | 'orbis';
+
+/** Where a speed value came from. */
+export type SpeedSource = 'gps' | 'derived';
+
+/** Raw position fix as received from the Geolocation API (never modified). */
+export interface RawFix {
+  t: number; // epoch ms (from GeolocationPosition.timestamp)
+  lat: number;
+  lon: number;
+  accuracy: number; // metres (horizontal, 95% per spec but varies by device)
+  altitude: number | null;
+  speed: number | null; // m/s as reported by device, null if unavailable
+  heading: number | null; // degrees true north, null/NaN if unavailable
+}
+
+/** A processed GPS sample with derived values. Raw fields are preserved. */
+export interface GpsSample {
+  t: number;
+  lat: number;
+  lon: number;
+  accuracy: number;
+  altitude: number | null;
+  /** Device-reported speed in m/s (null if not provided). */
+  rawSpeed: number | null;
+  /** Speed used for calculations in m/s: device speed, or derived from positions. */
+  speed: number;
+  speedSource: SpeedSource;
+  /** Smoothed speed in m/s for display (never used to compute performance results). */
+  filteredSpeed: number;
+  /** Heading in degrees, null when unreliable. */
+  heading: number | null;
+  /** Seconds since the previous accepted sample (null for first). */
+  dt: number | null;
+  /** Distance in metres from previous accepted sample counted toward trip distance. */
+  segmentDistance: number;
+  /** True if this sample follows a signal gap (segment break). */
+  afterGap: boolean;
+}
+
+export type GpsStatus =
+  | 'idle'
+  | 'requesting'
+  | 'denied'
+  | 'unavailable'
+  | 'unsupported'
+  | 'acquiring'
+  | 'active'
+  | 'lost';
+
+export type SignalQuality = 'none' | 'poor' | 'fair' | 'good' | 'excellent';
+
+export interface GpsRejection {
+  t: number;
+  reason: string;
+}
+
+// ---------------- Vehicles ----------------
+
+export type VehicleCondition = 'stock' | 'modified' | 'oem_plus';
+export type SpecSource = 'manufacturer' | 'estimate' | 'measured';
+
+export interface SpecValue {
+  value: number | null;
+  source: SpecSource;
+}
+
+export interface TyreSpec {
+  wheelBrand?: string;
+  wheelModel?: string;
+  wheelSize?: string;
+  tyreBrand?: string;
+  tyreModel?: string;
+  width?: number | null;
+  aspect?: number | null;
+  rim?: number | null;
+  compound?: string;
+  pressure?: string;
+}
+
+export interface Vehicle {
+  id: string;
+  nickname: string;
+  make: string;
+  model: string;
+  variant: string;
+  year: number | null;
+  registrationYear: number | null;
+  fuelType: string;
+  transmission: string;
+  drivetrain: string;
+  engineType: string;
+  engineCode: string;
+  displacementCc: number | null;
+  cylinders: number | null;
+  aspiration: '' | 'na' | 'turbo' | 'supercharged' | 'twincharged' | 'electric';
+  bodyType: string;
+  colour: string;
+  photo: string | null; // data URL (resized)
+  condition: VehicleCondition;
+  modProfile: string; // e.g. "Code6 Stage 2"
+  specs: {
+    factoryHp: SpecValue;
+    currentHp: SpecValue;
+    factoryTorqueNm: SpecValue;
+    currentTorqueNm: SpecValue;
+    factoryWeightKg: SpecValue;
+    currentWeightKg: SpecValue;
+    octane: SpecValue;
+    factory0to100: SpecValue;
+    estimated0to100: SpecValue;
+  };
+  tyres: TyreSpec;
+  notes: string;
+  isExample?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type ModCategory =
+  | 'engine'
+  | 'transmission'
+  | 'suspension'
+  | 'wheels'
+  | 'braking'
+  | 'weight_aero';
+
+export interface Modification {
+  id: string;
+  vehicleId: string;
+  category: ModCategory;
+  type: string; // e.g. "ECU remap" or "Custom"
+  name: string;
+  brand: string;
+  model: string;
+  installDate: string; // yyyy-mm-dd
+  cost: number | null;
+  description: string;
+  notes: string;
+  createdAt: number;
+}
+
+// ---------------- Trips ----------------
+
+export interface Trip {
+  id: string;
+  vehicleId: string | null;
+  name: string;
+  startedAt: number;
+  endedAt: number;
+  /** Moving + stationary time while recording (pauses excluded), seconds. */
+  durationS: number;
+  distanceM: number;
+  maxSpeed: number; // m/s (raw-based)
+  avgSpeed: number; // m/s = distance / duration
+  sampleCount: number;
+  gapCount: number;
+  bbox: [number, number, number, number] | null; // minLon,minLat,maxLon,maxLat
+  notes: string;
+}
+
+export interface TripSample extends GpsSample {
+  seq?: number;
+  tripId: string;
+  /** Cumulative distance at this sample (m). */
+  cumDistance: number;
+  /** Which recording segment (increments after pause/resume or signal loss). */
+  segment: number;
+}
+
+// ---------------- Performance ----------------
+
+export type TestKind = 'speed' | 'distance';
+
+export interface TestDefinition {
+  id: string;
+  name: string;
+  kind: TestKind;
+  /** For speed tests: start and end speed in km/h. */
+  fromKmh?: number;
+  toKmh?: number;
+  /** For distance tests: distance in metres (from standstill). */
+  distanceM?: number;
+  builtIn: boolean;
+}
+
+export type RunMode = 'auto' | 'manual';
+
+export type QualityGrade = 'good' | 'fair' | 'poor' | 'invalid';
+
+export interface RunQuality {
+  grade: QualityGrade;
+  score: number; // 0..100
+  issues: string[];
+  avgAccuracy: number;
+  worstAccuracy: number;
+  avgIntervalS: number;
+  maxGapS: number;
+  sampleCount: number;
+  derivedSpeedSamples: number;
+}
+
+export interface RunResult {
+  completed: boolean;
+  elapsedS: number | null;
+  startSpeedKmh: number | null;
+  endSpeedKmh: number | null;
+  distanceM: number | null;
+  trapSpeedKmh: number | null;
+  peakSpeedKmh: number | null;
+  avgAccelMs2: number | null;
+  peakAccelMs2: number | null;
+  startEstimated: boolean;
+  endEstimated: boolean;
+  startT: number | null;
+  endT: number | null;
+  /** Split times keyed by label, e.g. "0-60": 4.1 */
+  splits: { label: string; elapsedS: number; estimated: boolean }[];
+  quality: RunQuality;
+  failureReason?: string;
+}
+
+export interface PerformanceRun {
+  id: string;
+  vehicleId: string | null;
+  testId: string;
+  testName: string;
+  definition: TestDefinition;
+  mode: RunMode;
+  startedAt: number;
+  result: RunResult;
+  notes: string;
+}
+
+export interface RunSample {
+  seq?: number;
+  runId: string;
+  t: number;
+  lat: number;
+  lon: number;
+  accuracy: number;
+  rawSpeed: number | null;
+  speed: number;
+  speedSource: SpeedSource;
+  heading: number | null;
+}
+
+// ---------------- Settings ----------------
+
+export interface AppSettings {
+  speedUnit: SpeedUnit;
+  distanceUnit: DistanceUnit;
+  smoothing: SmoothingMode;
+  accuracyThresholdM: number;
+  mapStyle: MapStyleId;
+  trafficEnabled: boolean;
+  trafficIncidents: boolean;
+  trafficRefreshS: number;
+  trafficApiVersion: TrafficApiVersion;
+  tomtomKey: string; // user-entered key (stored locally only)
+  maptilerKey: string;
+  trafficProxyUrl: string;
+  soundAlerts: boolean;
+  vibrationAlerts: boolean;
+  theme: ThemeMode;
+  showDiagnostics: boolean;
+  keepScreenAwake: boolean;
+  launchThresholdKmh: number;
+  maxInterpolationGapS: number;
+  safetyAcknowledged: boolean;
+  activeVehicleId: string | null;
+  liveLayout: 'map' | 'telemetry';
+  // Nova voice co-pilot
+  novaEnabled: boolean;
+  novaAddress: string;
+  novaVoiceURI: string;
+  novaRate: number;
+  novaPitch: number;
+  gMeterSource: 'gps' | 'sensor';
+  showGMeter: boolean;
+  novaVolume: number;
+  novaSpeedAlerts: boolean;
+  novaThresholdsKmh: number[];
+  novaGpsAlerts: boolean;
+  novaTripAnnouncements: boolean;
+  novaPerfCallouts: boolean;
+}
