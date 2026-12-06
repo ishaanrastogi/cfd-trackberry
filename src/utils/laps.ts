@@ -53,3 +53,21 @@ export class LapTimer {
     return { type: 'lap', lap, best: !prevBest || timeS < prevBest.timeS, deltaS: prevBest ? timeS - prevBest.timeS : null };
   }
 }
+
+/** m:ss.cc lap time, e.g. 1:23.45 */
+export function fmtLapTime(s: number | null | undefined): string {
+  if (s == null || !Number.isFinite(s)) return '0:00.00';
+  const m = Math.floor(s / 60);
+  return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`;
+}
+
+/** GPS points belonging to one lap (with one point either side so the line reaches the gate). */
+export function lapPoints<P extends { t: number }>(points: P[], lap: { startT: number; endT: number }): P[] {
+  let a = points.findIndex((p) => p.t >= lap.startT);
+  if (a < 0) return [];
+  let b = a;
+  while (b < points.length && points[b].t <= lap.endT) b++;
+  a = Math.max(0, a - 1);
+  b = Math.min(points.length, b + 1);
+  return points.slice(a, b);
+}

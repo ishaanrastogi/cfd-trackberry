@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Modification, PerformanceRun, RunSample, TestDefinition, Trip, TripSample, Vehicle } from '../types';
+import type { Modification, PerformanceRun, RunSample, TestDefinition, TrackSession, Trip, TripSample, Vehicle } from '../types';
 
 export interface SettingRow {
   key: string;
@@ -15,6 +15,7 @@ export class HctDatabase extends Dexie {
   runs!: EntityTable<PerformanceRun, 'id'>;
   runSamples!: EntityTable<RunSample, 'seq'>;
   settings!: EntityTable<SettingRow, 'key'>;
+  trackSessions!: EntityTable<TrackSession, 'id'>;
 
   constructor(name = 'henrys-car-telemetry') {
     super(name);
@@ -49,6 +50,9 @@ export class HctDatabase extends Dexie {
           if (t.notes == null) t.notes = '';
         });
       });
+
+    // v3: Track tab sessions (laps + GPS line for lap maps).
+    this.version(3).stores({ trackSessions: 'id, startedAt' });
   }
 }
 

@@ -22,6 +22,7 @@ const LivePage = lazyPage(() => import('./pages/LivePage'));
 const PerformancePage = lazyPage(() => import('./pages/PerformancePage'));
 const HistoryPage = lazyPage(() => import('./pages/HistoryPage'));
 const TripDetailPage = lazyPage(() => import('./pages/TripDetailPage'));
+const TrackSessionPage = lazyPage(() => import('./pages/TrackSessionPage'));
 const RunDetailPage = lazyPage(() => import('./pages/RunDetailPage'));
 const ComparePage = lazyPage(() => import('./pages/ComparePage'));
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'));
@@ -72,6 +73,7 @@ export default function App() {
                     <Route path="garage/*" element={<Navigate to="/live" replace />} />
                     <Route path="history" element={<HistoryPage />} />
                     <Route path="history/trip/:id" element={<TripDetailPage />} />
+                    <Route path="history/track/:id" element={<TrackSessionPage />} />
                     <Route path="history/run/:id" element={<RunDetailPage />} />
                     <Route path="history/compare" element={<ComparePage />} />
                     <Route path="settings" element={<SettingsPage />} />

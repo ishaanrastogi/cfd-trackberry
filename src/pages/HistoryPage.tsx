@@ -8,12 +8,13 @@ import { BarChart, XYChart } from '../components/Charts';
 import { Banner, EmptyState, QualityChip, Tile, toast } from '../components/ui';
 import { IconDownload, IconFlag, IconHistory, IconRoute } from '../components/Icons';
 import { BUILT_IN_TESTS } from '../utils/performance';
+import { fmtLapTime } from '../utils/laps';
 import { fmtDate, fmtDateTime, fmtDistance, fmtDuration, fmtSpeed } from '../utils/format';
 import { downloadText, toCsv } from '../utils/csv';
 import type { PerformanceRun } from '../types';
 import { Footer } from '../components/Layout';
 
-type Tab = 'trips' | 'runs' | 'analytics';
+type Tab = 'trips' | 'track' | 'runs' | 'analytics';
 
 export default function HistoryPage() {
   const [tab, setTab] = useState<Tab>('trips');
@@ -21,6 +22,7 @@ export default function HistoryPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const trips = useLiveQuery(() => db.trips.orderBy('startedAt').reverse().toArray(), []);
+  const sessions = useLiveQuery(() => db.trackSessions.orderBy('startedAt').reverse().toArray(), []);
   const runs = useLiveQuery(() => db.runs.orderBy('startedAt').reverse().toArray(), []);
   const customDefs = useLiveQuery(() => db.testDefinitions.toArray(), []) ?? [];
   const tests = [...BUILT_IN_TESTS, ...customDefs];
@@ -32,6 +34,7 @@ export default function HistoryPage() {
   };
   const drafts = (trips ?? []).filter((t) => t.notes === '__draft__');
   const fTrips = (trips ?? []).filter((t) => t.notes !== '__draft__' && inRange(t.startedAt));
+  const fSessions = (sessions ?? []).filter((x) => inRange(x.startedAt));
   const fRuns = (runs ?? []).filter((r) => inRange(r.startedAt) && (testFilter === 'all' || r.testId === testFilter));
 
   const exportRuns = (format: 'csv' | 'json') => {
@@ -64,14 +67,14 @@ export default function HistoryPage() {
         <div className="page-sub">Trips, performance runs and analytics — stored on this device.</div>
       </div>
       <div className="tabs" role="tablist">
-        {(['trips', 'runs', 'analytics'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'trips' ? `Trips (${fTrips.length})` : t === 'runs' ? `Runs (${fRuns.length})` : 'Analytics'}</button>)}
+        {(['trips', 'track', 'runs', 'analytics'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'trips' ? `Trips (${fTrips.length})` : t === 'track' ? `Track (${fSessions.length})` : t === 'runs' ? `Runs (${fRuns.length})` : 'Analytics'}</button>)}
       </div>
 
       <details className="more">
         <summary>Filters{testFilter !== 'all' || from || to ? ' · on' : ''}</summary>
         <div className="more-body form-grid">
         <div className="field full"><label>Test type</label>
-          <select className="select" value={testFilter} onChange={(e) => setTestFilter(e.target.value)} disabled={tab === 'trips'}>
+          <select className="select" value={testFilter} onChange={(e) => setTestFilter(e.target.value)} disabled={tab === 'trips' || tab === 'track'}>
             <option value="all">All tests</option>
             {tests.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
@@ -95,9 +98,36 @@ export default function HistoryPage() {
       )}
 
       {tab === 'trips' && <TripsList trips={fTrips} onExport={exportTrips} />}
+      {tab === 'track' && <SessionsList sessions={fSessions} />}
       {tab === 'runs' && <RunsList runs={fRuns} onExport={exportRuns} />}
       {tab === 'analytics' && <Analytics runs={fRuns} testFilter={testFilter} tests={tests} />}
       <Footer />
+    </div>
+  );
+}
+
+function SessionsList({ sessions }: { sessions: import('../types').TrackSession[] }) {
+  const { settings } = useSettings();
+  if (!sessions.length) return <EmptyState icon={<IconFlag />} title="No track sessions yet" action={<Link className="btn btn-primary" to="/track">Open Track</Link>}>Set a start/finish line on the Track tab. Every lap is saved here with a map of your line.</EmptyState>;
+  const allBest = Math.min(...sessions.map((x) => x.bestLapS ?? Infinity));
+  return (
+    <div className="list">
+      {sessions.map((x) => {
+        const top = x.points.reduce((m, p) => Math.max(m, p.speed), 0);
+        return (
+          <Link key={x.id} to={`/history/track/${x.id}`} className="list-item">
+            <IconFlag width={22} height={22} className="red" />
+            <div className="grow">
+              <div className="li-title">{fmtDateTime(x.startedAt)}</div>
+              <div className="li-sub num">{x.laps.length} lap{x.laps.length === 1 ? '' : 's'} · top {fmtSpeed(top, settings.speedUnit)}</div>
+            </div>
+            <div className="li-right">
+              <div className="num" style={{ fontWeight: 800 }}>{fmtLapTime(x.bestLapS)}</div>
+              <div className="tiny dim">{x.bestLapS != null && x.bestLapS === allBest ? 'best ever' : 'best lap'}</div>
+            </div>
+          </Link>
+        );
+      })}
     </div>
   );
 }

@@ -293,3 +293,16 @@ export interface AppSettings {
   novaTripAnnouncements: boolean;
   novaPerfCallouts: boolean;
 }
+
+/** A Track-tab session: the start/finish gate, every lap and the GPS line (for lap maps). */
+export interface TrackPoint { t: number; lat: number; lon: number; speed: number; accuracy: number }
+export interface TrackSession {
+  id: string;
+  name: string;
+  startedAt: number;
+  endedAt: number;
+  gate: { lat: number; lon: number; heading: number; widthM: number };
+  laps: { n: number; timeS: number; startT: number; endT: number; estimated: boolean }[];
+  points: TrackPoint[];
+  bestLapS: number | null;
+}

@@ -1,5 +1,5 @@
 import { db } from './db';
-import type { Modification, PerformanceRun, RunSample, TestDefinition, Trip, TripSample, Vehicle } from '../types';
+import type { Modification, PerformanceRun, RunSample, TestDefinition, TrackSession, Trip, TripSample, Vehicle } from '../types';
 import type { SettingRow } from './db';
 
 export const BACKUP_FORMAT = 'henrys-car-telemetry-backup';
@@ -19,6 +19,7 @@ export interface BackupFile {
     runs: PerformanceRun[];
     runSamples: RunSample[];
     settings: SettingRow[];
+    trackSessions?: TrackSession[];
   };
 }
 
@@ -38,6 +39,7 @@ export async function createBackup(): Promise<BackupFile> {
       runs: await db.runs.toArray(),
       runSamples: strip(await db.runSamples.toArray()),
       settings: await db.settings.toArray(),
+      trackSessions: await db.trackSessions.toArray(),
     },
   };
 }
@@ -60,7 +62,7 @@ export function validateBackup(obj: unknown): BackupFile {
 export async function restoreBackup(raw: unknown, mode: 'replace' | 'merge' = 'merge'): Promise<{ vehicles: number; trips: number; runs: number }> {
   const b = validateBackup(raw);
   const d = b.data;
-  const tables = [db.vehicles, db.modifications, db.trips, db.tripSamples, db.testDefinitions, db.runs, db.runSamples, db.settings];
+  const tables = [db.vehicles, db.modifications, db.trips, db.tripSamples, db.testDefinitions, db.runs, db.runSamples, db.settings, db.trackSessions];
   await db.transaction('rw', tables, async () => {
     if (mode === 'replace') {
       for (const t of tables) await t.clear();
@@ -78,12 +80,13 @@ export async function restoreBackup(raw: unknown, mode: 'replace' | 'merge' = 'm
     await db.runs.bulkPut(d.runs);
     await db.runSamples.bulkAdd(d.runSamples.map(({ seq: _s, ...r }) => r as RunSample));
     await db.settings.bulkPut(d.settings);
+    if (Array.isArray(d.trackSessions)) await db.trackSessions.bulkPut(d.trackSessions);
   });
   return { vehicles: d.vehicles.length, trips: d.trips.length, runs: d.runs.length };
 }
 
 export async function deleteAllData(): Promise<void> {
-  const tables = [db.vehicles, db.modifications, db.trips, db.tripSamples, db.testDefinitions, db.runs, db.runSamples, db.settings];
+  const tables = [db.vehicles, db.modifications, db.trips, db.tripSamples, db.testDefinitions, db.runs, db.runSamples, db.settings, db.trackSessions];
   await db.transaction('rw', tables, async () => {
     for (const t of tables) await t.clear();
   });

@@ -1,5 +1,10 @@
 import { safeSession } from '../utils/safeStorage';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { db } from '../database/db';
+import { uid } from '../utils/id';
+import { LapMap } from '../components/LapMap';
+import type { TrackPoint, TrackSession } from '../types';
 import { useGps, useSampleFresh } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
 import { Speedometer } from '../components/Speedometer';
@@ -7,18 +12,15 @@ import { GMeter } from '../components/GMeter';
 import { Banner, Modal, toast } from '../components/ui';
 import { IconFlag, IconWarn } from '../components/Icons';
 import { TRACK_TEXT } from '../components/SafetyNotice';
-import { LapTimer, type Lap } from '../utils/laps';
+import { LapTimer, fmtLapTime, type Lap } from '../utils/laps';
 import { novaLines, novaSay } from '../services/nova';
 import { alertEvent } from '../services/alerts';
 import { requestWakeLock, releaseWakeLock } from '../services/wakeLock';
 import { downloadText, toCsv } from '../utils/csv';
 import { speedFromMs, speedLabel } from '../utils/units';
 
-const fmtLap = (s: number | null) => {
-  if (s == null || !Number.isFinite(s)) return '0:00.00';
-  const m = Math.floor(s / 60);
-  return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`;
-};
+const fmtLap = fmtLapTime;
+const MAX_POINTS = 30000; // ~8 h at 1 Hz
 
 /**
  * Track mode: glanceable full-screen layout for closed-circuit use.
@@ -37,6 +39,24 @@ export default function TrackPage() {
   const setAck = (v: boolean) => { if (v) safeSession.setItem('dragy.trackAck', '1'); setAckState(v); };
   const [, tick] = useState(0);
   const lapStartWall = useRef<number | null>(null);
+  // Current session: GPS line + laps, saved to History after every lap and when leaving.
+  const session = useRef<{ id: string; startedAt: number; points: TrackPoint[] } | null>(null);
+  const [points, setPoints] = useState<TrackPoint[]>([]);
+  const [savedId, setSavedId] = useState<string | null>(null);
+
+  const saveSession = useCallback(async () => {
+    const lt = timer.current, ss = session.current;
+    if (!lt || !ss || lt.laps.length === 0) return null;
+    const best = lt.best;
+    const rec: TrackSession = {
+      id: ss.id, name: `Track session ${new Date(ss.startedAt).toLocaleString()}`, startedAt: ss.startedAt,
+      endedAt: lt.laps[lt.laps.length - 1].endT, gate: { ...lt.gate }, laps: lt.laps.map((l) => ({ ...l })),
+      points: ss.points.slice(), bestLapS: best ? best.timeS : null,
+    };
+    try { await db.trackSessions.put(rec); setSavedId(rec.id); return rec.id; } catch { return null; }
+  }, []);
+  // Save when leaving the Track tab.
+  useEffect(() => () => { void saveSession(); }, [saveSession]);
 
   useEffect(() => { gps.start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -52,6 +72,8 @@ export default function TrackPage() {
     setPeak((p) => Math.max(p, s.speed));
     const lt = timer.current;
     if (!lt) return;
+    const ss = session.current;
+    if (ss && ss.points.length < MAX_POINTS) ss.points.push({ t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy });
     const ev = lt.push(s);
     if (!ev) return;
     if (ev.type === 'start') {
@@ -64,18 +86,30 @@ export default function TrackPage() {
       setLapStart(ev.lap.endT);
       setLaps([...lt.laps]);
       setLastDelta(ev.deltaS);
+      if (session.current) setPoints(session.current.points.slice());
+      void saveSession();
       alertEvent('finish', { sound: settings.soundAlerts, vibration: settings.vibrationAlerts });
       const delta = ev.deltaS == null ? null : `${ev.deltaS > 0 ? 'plus' : 'minus'} ${Math.abs(ev.deltaS).toFixed(2)}`;
       novaSay(novaLines.lap(ev.lap.n, fmtLap(ev.lap.timeS).replace(':', ' minutes '), delta, ev.best), 'alert');
     }
   }), [gps.subscribe, settings.soundAlerts, settings.vibrationAlerts]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setGate = () => {
+  const endSession = async () => {
+    const id = await saveSession();
+    timer.current = null; session.current = null;
+    setLaps([]); setPoints([]); setLapStart(null); setLastDelta(null); lapStartWall.current = null;
+    toast(id ? 'Session saved to History' : 'Session ended (no laps to save)');
+  };
+
+  const setGate = async () => {
     const s = gps.sample;
     if (!s) { toast('Waiting for a GPS fix'); return; }
     const heading = s.heading ?? gps.markerHeading;
     if (heading == null) { toast('Drive slowly across the line so the direction is known, then set it'); return; }
+    await saveSession(); // keep the previous session's laps if the line is moved
     timer.current = new LapTimer({ lat: s.lat, lon: s.lon, heading, widthM: 30 }, 15);
+    session.current = { id: uid('trk_'), startedAt: Date.now(), points: [{ t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy }] };
+    setSavedId(null); setPoints([]);
     setLaps([]); setLapStart(null); setLastDelta(null); lapStartWall.current = null;
     novaSay(novaLines.trackStart(), 'alert');
     toast('Start/finish line set here');
@@ -115,6 +149,7 @@ export default function TrackPage() {
                   <span className="num" style={{ fontWeight: best?.n === l.n ? 900 : 600 }}>{fmtLap(l.timeS)}{l.estimated ? ' est.' : ''}</span>
                 </div>
               ))}
+              <button className="btn btn-sm" onClick={endSession}>End session &amp; save</button>
               <button className="btn btn-sm btn-ghost" onClick={() => downloadText(toCsv(laps.map((l) => ({ lap: l.n, time_s: l.timeS.toFixed(3), start: new Date(l.startT).toISOString(), end: new Date(l.endT).toISOString(), estimated: l.estimated }))), `dragy-laps-${Date.now()}.csv`, 'text/csv')}>Export laps CSV</button>
             </div>
           )}
@@ -126,6 +161,16 @@ export default function TrackPage() {
           <div className="tiny dim center" style={{ marginTop: 4 }}>Peak {Math.round(speedFromMs(peak, u))} {speedLabel(u)}</div>
         </section>
       </div>
+
+      {laps.length > 0 && timer.current && (
+        <section className="card">
+          <div className="row-between" style={{ marginBottom: 10 }}>
+            <div className="card-title" style={{ margin: 0 }}>Lap map</div>
+            {savedId && <Link className="tiny" to={`/history/track/${savedId}`}>Saved in History</Link>}
+          </div>
+          <LapMap key={laps.length} gate={timer.current.gate} laps={laps} points={points} unit={u} />
+        </section>
+      )}
 
       <p className="tiny dim center"><IconWarn width={12} height={12} style={{ verticalAlign: '-2px' }} /> {TRACK_TEXT} Lap times come from phone GPS and are approximate.</p>
 
