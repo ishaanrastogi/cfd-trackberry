@@ -538,19 +538,23 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .lap-pills button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .lap-pills button .best { margin-left: 4px; }
 
-/* Start/finish line picker */
-.picker { position: fixed; inset: 0; z-index: 140; background: var(--bg); }
-.picker .picker-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Start/finish line picker: a true full-screen layer (rendered into <body>, above header and tab bar).
+   Column layout so the hint and the action buttons can never sit under browser chrome or the map. */
+.picker { position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: 100%; height: 100dvh; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: none; }
+.picker-stage { position: relative; flex: 1 1 auto; min-height: 0; }
+.picker .picker-map { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; }
 .picker-top { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; gap: 8px; align-items: flex-start; padding: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) 10px calc(10px + var(--safe-l)); pointer-events: none; }
 .picker-top > * { pointer-events: auto; }
-.picker-hint { flex: 1; background: var(--overlay); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-weight: 700; font-size: 14px; box-shadow: var(--shadow); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.picker-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px; padding: 12px calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l)); background: var(--overlay); border-top: 1px solid var(--line); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.picker-top .icon-btn { flex: none; background: var(--overlay); box-shadow: var(--shadow); }
+.picker-hint { flex: 1; min-width: 0; background: var(--overlay); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; font-weight: 700; font-size: 14px; line-height: 1.3; box-shadow: var(--shadow); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.picker-panel { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l)); background: var(--surface); border-top: 1px solid var(--line); }
 .picker-panel .segmented button { min-height: 32px; font-size: 11px; }
-.picker .maplibregl-ctrl-bottom-right, .picker .maplibregl-ctrl-bottom-left { bottom: 170px; }
-@media (orientation: landscape) and (max-height: 620px) {
-  .picker-panel { left: auto; top: 0; width: 330px; border-top: 0; border-left: 1px solid var(--line); justify-content: flex-end; padding-top: calc(70px + var(--safe-t)); }
-  .picker-top { right: 330px; }
-  .picker .maplibregl-ctrl-bottom-right { right: 330px; bottom: 0; }
+.picker-actions { display: flex; gap: 8px; }
+.picker-actions .btn-primary { flex: 1; }
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (pointer: coarse) {
+  .picker { flex-direction: row; }
+  .picker-panel { width: 320px; border-top: 0; border-left: 1px solid var(--line); justify-content: flex-end; overflow-y: auto; padding-top: calc(10px + var(--safe-t)); }
 }
 .line-summary { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .gate-flag-finish { background: #ef4444; color: #fff; }
+html.picker-open, html.picker-open body { overflow: hidden; }

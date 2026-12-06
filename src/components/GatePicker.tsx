@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl';
 import type * as GeoJSON from 'geojson';
@@ -85,7 +86,11 @@ export function GatePicker({ initial, here, onSave, onClose }: {
       el.innerHTML = '<div class="puck"></div>';
       new maplibregl.Marker({ element: el }).setLngLat([here.lon, here.lat]).addTo(map);
     }
-    return () => { map.remove(); mapRef.current = null; };
+    // Browser toolbars on phones grow/shrink the viewport: keep the map canvas matched to its box.
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => map.resize()) : null;
+    ro?.observe(host.current);
+    document.documentElement.classList.add('picker-open');
+    return () => { ro?.disconnect(); document.documentElement.classList.remove('picker-open'); map.remove(); mapRef.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const firstStyle = useRef(true);
@@ -120,13 +125,15 @@ export function GatePicker({ initial, here, onSave, onClose }: {
       : 'Finish line: tap one edge of the track.';
   const redraw = (t: Target) => { setTarget(t); setPending(null); if (t === 'start') setStart(null); else setFinish(null); };
 
-  return (
-    <div className="picker" role="dialog" aria-label="Place start and finish lines">
-      <div ref={host} className="picker-map" />
-      <div className="picker-top">
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>
-        <div className="picker-hint">{err ?? hint}</div>
-        {here && <button className="icon-btn" onClick={() => mapRef.current?.easeTo({ center: [here.lon, here.lat], zoom: 17 })} aria-label="Go to my position"><IconLocate /></button>}
+  return createPortal(
+    <div className="picker" role="dialog" aria-modal="true" aria-label="Place start and finish lines">
+      <div className="picker-stage">
+        <div ref={host} className="picker-map" />
+        <div className="picker-top">
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>
+          <div className="picker-hint">{err ?? hint}</div>
+          {here && <button className="icon-btn" onClick={() => mapRef.current?.easeTo({ center: [here.lon, here.lat], zoom: 17 })} aria-label="Go to my position"><IconLocate /></button>}
+        </div>
       </div>
       <div className="picker-panel">
         <Segmented<Mode> ariaLabel="Line type" value={mode} onChange={(m) => { setMode(m); setPending(null); setTarget(m === 'sprint' && start && !finish ? 'finish' : 'start'); }}
@@ -138,10 +145,14 @@ export function GatePicker({ initial, here, onSave, onClose }: {
           <Segmented<MapStyleId> ariaLabel="Map style" value={style} onChange={setStyle}
             options={[{ value: 'auto', label: 'Map' }, { value: 'standard', label: 'Street' }, { value: 'satellite', label: 'Satellite', disabled: !maptilerKey }]} />
         </div>
-        <button className="btn btn-primary btn-block" disabled={!complete} onClick={() => start && onSave({ start, finish: mode === 'sprint' ? finish : null, savedAt: Date.now() })}>
-          {complete ? 'Use these lines' : mode === 'sprint' && start ? 'Draw the finish line' : 'Draw the line'}
-        </button>
+        <div className="picker-actions">
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={!complete} onClick={() => start && onSave({ start, finish: mode === 'sprint' ? finish : null, savedAt: Date.now() })}>
+            {complete ? 'Use these lines' : mode === 'sprint' && start ? 'Draw the finish line' : 'Draw the line'}
+          </button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
