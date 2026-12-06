@@ -1,3 +1,4 @@
+import { safeLocal } from '../utils/safeStorage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppSettings, ResolvedTheme } from '../types';
 import { db } from '../database/db';
@@ -55,7 +56,7 @@ const media = typeof window !== 'undefined' && window.matchMedia ? window.matchM
 
 export function loadSettings(): AppSettings {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = safeLocal.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     return normalise({ ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) });
   } catch {
@@ -90,21 +91,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolvedTheme === 'light' ? '#f3f5f8' : '#0b0e13');
+    if (meta) meta.setAttribute('content', resolvedTheme === 'light' ? '#f1f1f2' : '#0a0a0b');
   }, [resolvedTheme]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    safeLocal.setItem(STORAGE_KEY, JSON.stringify(settings));
     // Mirror into IndexedDB so settings are included in JSON backups.
     void db.settings.put({ key: 'app', value: settings }).catch(() => undefined);
   }, [settings]);
 
   // If localStorage was cleared but IndexedDB still has settings (e.g. after restore), recover.
   useEffect(() => {
-    if (localStorage.getItem(STORAGE_KEY)) return;
+    if (safeLocal.getItem(STORAGE_KEY)) return;
     void db.settings.get('app').then((row) => {
       if (row?.value) setSettings(normalise({ ...DEFAULT_SETTINGS, ...(row.value as Partial<AppSettings>) }));
-    });
+    }).catch(() => undefined);
   }, []);
 
   const update = useCallback((patch: Partial<AppSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
@@ -132,5 +133,5 @@ export function useSettings(): Ctx {
 /** Reload settings from IndexedDB (after a backup restore). */
 export async function reloadSettingsFromDb(): Promise<void> {
   const row = await db.settings.get('app');
-  if (row?.value) localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, ...(row.value as Partial<AppSettings>) }));
+  if (row?.value) safeLocal.setItem(STORAGE_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, ...(row.value as Partial<AppSettings>) }));
 }

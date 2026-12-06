@@ -24,6 +24,37 @@
   <body>
     <noscript>CFD CREW Dragy requires JavaScript.</noscript>
     <div id="root"></div>
+    <script>
+      // Start-up safety net: if the app can't start (old cached files, blocked script, very old iOS),
+      // show what happened instead of a blank screen, with a one-tap repair.
+      (function () {
+        var errs = [];
+        window.addEventListener('error', function (e) { errs.push((e && e.message) || 'Script error'); }, true);
+        window.addEventListener('unhandledrejection', function (e) { errs.push(String((e && e.reason && e.reason.message) || e.reason)); });
+        window.__dragyRepair = function () {
+          var done = function () { location.replace(location.pathname + '?r=' + Date.now() + '#/live'); };
+          try {
+            var p = [];
+            if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+            if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+            Promise.all(p).then(done, done);
+          } catch (e) { done(); }
+        };
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount) return;
+          var ua = navigator.userAgent, m = ua.match(/OS (\d+)_(\d+)/);
+          root.style.cssText = 'background:#0a0a0b;min-height:100vh';
+          root.innerHTML = '<div style="font-family:-apple-system,system-ui,sans-serif;padding:28px 20px;max-width:520px;margin:0 auto;color:#f4f4f5">' +
+            '<h2 style="margin:0 0 10px">CFD CREW Dragy could not start</h2>' +
+            '<p style="color:#a9acb3;line-height:1.5">Tap Repair to clear the old saved copy of the app and load the latest version. Your trips and runs are kept.</p>' +
+            '<button onclick="__dragyRepair()" style="font:inherit;font-weight:700;padding:12px 20px;border-radius:12px;border:0;background:#e6e7ea;color:#0a0a0b;margin:8px 0 16px">Repair &amp; reload</button>' +
+            '<p style="color:#a9acb3;line-height:1.5;font-size:14px">Still blank? In Safari: turn off Private Browsing and content blockers for this site (aA › Website Settings), and update iOS (needs iOS 15 or later' + (m ? '; this phone is on iOS ' + m[1] + '.' + m[2] : '') + ').</p>' +
+            (errs.length ? '<pre style="white-space:pre-wrap;font-size:11px;color:#6d7077">' + errs.slice(0, 3).join('\n').replace(/</g, '&lt;') + '</pre>' : '') +
+            '</div>';
+        }, 9000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

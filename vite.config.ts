@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
+        // 'prompt' keeps the plugin from force-reloading; skipWaiting/clientsClaim below make new
+        // versions take over by themselves, and UpdatePrompt reloads unless a trip is recording.
         registerType: 'prompt',
         injectRegister: false,
         includeAssets: ['favicon.ico', 'logo.webp', 'icons/apple-touch-icon.png'],
@@ -39,6 +41,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
           globPatterns: ['**/*.{js,mjs,css,html,svg,png,webp,ico,webmanifest,woff2}'],
           // MapLibre is a large bundle; allow it into the precache so the app shell works offline.
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,

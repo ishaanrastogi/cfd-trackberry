@@ -195,7 +195,11 @@ export default function SettingsPage() {
             <div className="tiny dim">Version {APP_VERSION} · Maps: OpenFreeMap / OpenStreetMap contributors{maptilerKey ? ', MapTiler' : ''} · Traffic: TomTom (when configured)</div>
           </div>
         </div>
-        <button className="btn btn-sm btn-ghost" style={{ marginTop: 12 }} onClick={() => { reset(); toast('Settings reset to defaults'); }}>Reset settings</button>
+        <div className="row wrap" style={{ marginTop: 12 }}>
+          <button className="btn btn-sm btn-ghost" onClick={() => { reset(); toast('Settings reset to defaults'); }}>Reset settings</button>
+          <button className="btn btn-sm btn-ghost" onClick={() => (window as unknown as { __dragyRepair?: () => void }).__dragyRepair?.()}>Repair app (reload latest version)</button>
+        </div>
+        <div className="tiny dim" style={{ marginTop: 6 }}>Repair clears the app&apos;s saved copy and reloads the newest version. Trips, runs and settings are kept.</div>
       </div>
 
       {confirmDelete && (

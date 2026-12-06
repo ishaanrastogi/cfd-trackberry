@@ -1,3 +1,4 @@
+import { safeSession } from '../utils/safeStorage';
 import { useEffect, useRef, useState } from 'react';
 import { useGps, useSampleFresh } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
@@ -32,8 +33,8 @@ export default function TrackPage() {
   const [lapStart, setLapStart] = useState<number | null>(null);
   const [lastDelta, setLastDelta] = useState<number | null>(null);
   const [peak, setPeak] = useState(0);
-  const [ack, setAckState] = useState(() => sessionStorage.getItem('dragy.trackAck') === '1');
-  const setAck = (v: boolean) => { if (v) sessionStorage.setItem('dragy.trackAck', '1'); setAckState(v); };
+  const [ack, setAckState] = useState(() => safeSession.getItem('dragy.trackAck') === '1');
+  const setAck = (v: boolean) => { if (v) safeSession.setItem('dragy.trackAck', '1'); setAckState(v); };
   const [, tick] = useState(0);
   const lapStartWall = useRef<number | null>(null);
 
