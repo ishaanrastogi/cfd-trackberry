@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   novaGpsAlerts: true,
   novaTripAnnouncements: true,
   novaPerfCallouts: true,
+  trackLayout: null,
 };
 
 /** Migrate values from older versions (e.g. the retired 'midnight' theme and garage). */

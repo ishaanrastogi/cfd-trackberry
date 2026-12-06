@@ -23,7 +23,7 @@ export function gateEnds(g: GateLine): [[number, number], [number, number]] {
   return [[g.lon - dLon(pe * half), g.lat - dLat(pn * half)], [g.lon + dLon(pe * half), g.lat + dLat(pn * half)]];
 }
 
-export function RouteMap({ points, height = 260, gate, legend, onTilesError }: { points: RoutePoint[]; height?: number; gate?: GateLine; legend?: string; onTilesError?: () => void }) {
+export function RouteMap({ points, height = 260, gate, finish, legend, onTilesError }: { points: RoutePoint[]; height?: number; gate?: GateLine; finish?: GateLine | null; legend?: string; onTilesError?: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const { settings, maptilerKey, resolvedTheme } = useSettings();
   const [err, setErr] = useState<string | null>(null);
@@ -62,9 +62,20 @@ export function RouteMap({ points, height = 260, gate, legend, onTilesError }: {
         map.addLayer({ id: 'gate', type: 'line', source: 'gate', paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-dasharray': [1, 1] } });
         const el = document.createElement('div');
         el.className = 'gate-flag';
-        el.textContent = 'S/F';
+        el.textContent = finish ? 'START' : 'S/F';
         new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([gate.lon, gate.lat]).addTo(map);
         ends.forEach((c) => b.extend(c));
+        if (finish) {
+          const fe = gateEnds(finish);
+          map.addSource('finish', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: fe } } });
+          map.addLayer({ id: 'finish-casing', type: 'line', source: 'finish', paint: { 'line-color': '#000000', 'line-width': 9 } });
+          map.addLayer({ id: 'finish', type: 'line', source: 'finish', paint: { 'line-color': '#ef4444', 'line-width': 5 } });
+          const fl = document.createElement('div');
+          fl.className = 'gate-flag gate-flag-finish';
+          fl.textContent = 'FINISH';
+          new maplibregl.Marker({ element: fl, anchor: 'bottom' }).setLngLat([finish.lon, finish.lat]).addTo(map);
+          fe.forEach((c) => b.extend(c));
+        }
       } else {
         const s = points[0], e = points[points.length - 1];
         new maplibregl.Marker({ color: '#2dd4a3' }).setLngLat([s.lon, s.lat]).addTo(map);
@@ -74,7 +85,7 @@ export function RouteMap({ points, height = 260, gate, legend, onTilesError }: {
     });
     map.on('error', (ev: maplibregl.ErrorEvent & { sourceId?: string }) => { if (!ev.sourceId) { setErr('Map tiles could not be loaded (offline?). Route data is still saved.'); onTilesError?.(); } });
     return () => map.remove();
-  }, [points, settings.mapStyle, maptilerKey, resolvedTheme, gate]);
+  }, [points, settings.mapStyle, maptilerKey, resolvedTheme, gate, finish]);
 
   if (!points.length) return <div className="card muted small">No GPS points recorded.</div>;
   return (

@@ -292,7 +292,12 @@ export interface AppSettings {
   novaGpsAlerts: boolean;
   novaTripAnnouncements: boolean;
   novaPerfCallouts: boolean;
+  trackLayout: TrackLayout | null;
 }
+
+export interface TrackGate { lat: number; lon: number; heading: number; widthM: number; anyDirection?: boolean }
+/** Start (and optional separate finish) line, remembered for the next visit. */
+export interface TrackLayout { start: TrackGate; finish: TrackGate | null; savedAt: number }
 
 /** A Track-tab session: the start/finish gate, every lap and the GPS line (for lap maps). */
 export interface TrackPoint { t: number; lat: number; lon: number; speed: number; accuracy: number }
@@ -301,7 +306,9 @@ export interface TrackSession {
   name: string;
   startedAt: number;
   endedAt: number;
-  gate: { lat: number; lon: number; heading: number; widthM: number };
+  gate: TrackGate;
+  /** Separate finish line (sprint / point-to-point). */
+  finish?: TrackGate | null;
   laps: { n: number; timeS: number; startT: number; endT: number; estimated: boolean }[];
   points: TrackPoint[];
   bestLapS: number | null;

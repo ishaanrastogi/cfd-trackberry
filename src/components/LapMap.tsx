@@ -11,8 +11,8 @@ interface LapLike { n: number; timeS: number; startT: number; endT: number; esti
  * Map of one lap, coloured by speed, with the start/finish line marked.
  * Pills switch between laps; the newest lap is shown by default (and after each new lap).
  */
-export function LapMap({ gate, laps, points, unit, height = 280, showChart = false }: {
-  gate: GateLine; laps: LapLike[]; points: TrackPoint[]; unit: SpeedUnit; height?: number; showChart?: boolean;
+export function LapMap({ gate, finish = null, laps, points, unit, height = 280, showChart = false }: {
+  gate: GateLine; finish?: GateLine | null; laps: LapLike[]; points: TrackPoint[]; unit: SpeedUnit; height?: number; showChart?: boolean;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -22,6 +22,7 @@ export function LapMap({ gate, laps, points, unit, height = 280, showChart = fal
   const route = useMemo(() => pts.map((p) => ({ lat: p.lat, lon: p.lon, speed: p.speed })), [pts]);
   const top = pts.reduce((m, p) => Math.max(m, p.speed), 0);
   const gateMemo = useMemo(() => gate, [gate.lat, gate.lon, gate.heading, gate.widthM]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finishMemo = useMemo(() => finish, [finish?.lat, finish?.lon, finish?.heading, finish?.widthM]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lap) return null;
   const t0 = pts[0]?.t ?? lap.startT;
   return (
@@ -40,8 +41,8 @@ export function LapMap({ gate, laps, points, unit, height = 280, showChart = fal
       {route.length < 2
         ? <div className="card small muted">Not enough GPS points were recorded for this lap to draw it.</div>
         : offline
-          ? <LapSketch points={route} gate={gateMemo} height={height} legend={`top ${Math.round(speedFromMs(top, unit))} ${speedLabel(unit)}`} />
-          : <RouteMap key={`lap-${lap.n}-${route.length}`} points={route} gate={gateMemo} height={height} legend={`top ${Math.round(speedFromMs(top, unit))} ${speedLabel(unit)}`} onTilesError={() => setOffline(true)} />}
+          ? <LapSketch points={route} gate={gateMemo} finish={finishMemo} height={height} legend={`top ${Math.round(speedFromMs(top, unit))} ${speedLabel(unit)}`} />
+          : <RouteMap key={`lap-${lap.n}-${route.length}`} points={route} gate={gateMemo} finish={finishMemo} height={height} legend={`top ${Math.round(speedFromMs(top, unit))} ${speedLabel(unit)}`} onTilesError={() => setOffline(true)} />}
       {showChart && route.length > 1 && (
         <XYChart series={[{ label: 'Speed', points: pts.map((p) => ({ x: (p.t - t0) / 1000, y: speedFromMs(p.speed, unit) })) }]} xLabel="s" yLabel={speedLabel(unit)} height={200} fill />
       )}
@@ -50,11 +51,13 @@ export function LapMap({ gate, laps, points, unit, height = 280, showChart = fal
 }
 
 /** Offline fallback (no map tiles, e.g. poor signal at the track): the lap line drawn on its own. */
-function LapSketch({ points, gate, height, legend }: { points: { lat: number; lon: number; speed: number }[]; gate: GateLine; height: number; legend: string }) {
+function LapSketch({ points, gate, finish, height, legend }: { points: { lat: number; lon: number; speed: number }[]; gate: GateLine; finish: GateLine | null; height: number; legend: string }) {
   const ends = gateEnds(gate);
+  const fends = finish ? gateEnds(finish) : null;
   const k = Math.cos((gate.lat * Math.PI) / 180);
-  const xs = [...points.map((p) => p.lon * k), ends[0][0] * k, ends[1][0] * k];
-  const ys = [...points.map((p) => p.lat), ends[0][1], ends[1][1]];
+  const allEnds = fends ? [...ends, ...fends] : ends;
+  const xs = [...points.map((p) => p.lon * k), ...allEnds.map((e) => e[0] * k)];
+  const ys = [...points.map((p) => p.lat), ...allEnds.map((e) => e[1])];
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const W = 400, H = 300, pad = 24;
   const sc = Math.min((W - 2 * pad) / Math.max(maxX - minX, 1e-9), (H - 2 * pad) / Math.max(maxY - minY, 1e-9));
@@ -78,6 +81,10 @@ function LapSketch({ points, gate, height, legend }: { points: { lat: number; lo
         })}
         <line x1={g1[0]} y1={g1[1]} x2={g2[0]} y2={g2[1]} stroke="#000" strokeWidth={8} />
         <line x1={g1[0]} y1={g1[1]} x2={g2[0]} y2={g2[1]} stroke="#fff" strokeWidth={4} strokeDasharray="4 4" />
+        {fends && (() => {
+          const [f1, f2] = [P(fends[0][0], fends[0][1]), P(fends[1][0], fends[1][1])];
+          return <><line x1={f1[0]} y1={f1[1]} x2={f2[0]} y2={f2[1]} stroke="#000" strokeWidth={8} /><line x1={f1[0]} y1={f1[1]} x2={f2[0]} y2={f2[1]} stroke="#ef4444" strokeWidth={4} /></>;
+        })()}
       </svg>
       <div className="map-legend"><span>Slow</span><span className="map-legend-bar" /><span>Fast</span><b className="num">{legend}</b></div>
       <div className="tiny dim" style={{ position: 'absolute', right: 8, bottom: 6 }}>Offline view · map tiles unavailable</div>

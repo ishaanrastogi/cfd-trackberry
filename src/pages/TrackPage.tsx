@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { db } from '../database/db';
 import { uid } from '../utils/id';
 import { LapMap } from '../components/LapMap';
-import type { TrackPoint, TrackSession } from '../types';
+import { GatePicker } from '../components/GatePicker';
+import type { TrackLayout, TrackPoint, TrackSession } from '../types';
 import { useGps, useSampleFresh } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
 import { Speedometer } from '../components/Speedometer';
@@ -29,7 +30,8 @@ const MAX_POINTS = 30000; // ~8 h at 1 Hz
 export default function TrackPage() {
   const gps = useGps();
   const fresh = useSampleFresh();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
+  const [picker, setPicker] = useState(false);
   const timer = useRef<LapTimer | null>(null);
   const [laps, setLaps] = useState<Lap[]>([]);
   const [lapStart, setLapStart] = useState<number | null>(null);
@@ -50,7 +52,7 @@ export default function TrackPage() {
     const best = lt.best;
     const rec: TrackSession = {
       id: ss.id, name: `Track session ${new Date(ss.startedAt).toLocaleString()}`, startedAt: ss.startedAt,
-      endedAt: lt.laps[lt.laps.length - 1].endT, gate: { ...lt.gate }, laps: lt.laps.map((l) => ({ ...l })),
+      endedAt: lt.laps[lt.laps.length - 1].endT, gate: { ...lt.gate }, finish: lt.finish ? { ...lt.finish } : null, laps: lt.laps.map((l) => ({ ...l })),
       points: ss.points.slice(), bestLapS: best ? best.timeS : null,
     };
     try { await db.trackSessions.put(rec); setSavedId(rec.id); return rec.id; } catch { return null; }
@@ -94,10 +96,44 @@ export default function TrackPage() {
     }
   }), [gps.subscribe, settings.soundAlerts, settings.vibrationAlerts]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const resetRun = () => {
+    setSavedId(null); setPoints([]);
+    setLaps([]); setLapStart(null); setLastDelta(null); lapStartWall.current = null;
+  };
+
+  const armLayout = (layout: TrackLayout, firstPoint?: TrackPoint) => {
+    timer.current = new LapTimer(layout.start, 15, layout.finish);
+    session.current = { id: uid('trk_'), startedAt: Date.now(), points: firstPoint ? [firstPoint] : [] };
+    resetRun();
+  };
+
+  // Lines drawn earlier are remembered: arm the timer with them when the tab opens.
+  useEffect(() => {
+    if (!timer.current && settings.trackLayout) armLayout(settings.trackLayout);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveLayout = async (layout: TrackLayout) => {
+    setPicker(false);
+    await saveSession();
+    update({ trackLayout: layout });
+    armLayout(layout);
+    novaSay(novaLines.trackStart(), 'alert');
+    toast(layout.finish ? 'Start and finish lines saved' : 'Start/finish line saved');
+  };
+
+  const clearLayout = async () => {
+    await saveSession();
+    update({ trackLayout: null });
+    timer.current = null; session.current = null;
+    resetRun();
+    toast('Lines cleared');
+  };
+
   const endSession = async () => {
     const id = await saveSession();
-    timer.current = null; session.current = null;
-    setLaps([]); setPoints([]); setLapStart(null); setLastDelta(null); lapStartWall.current = null;
+    // Keep the saved lines armed for the next session.
+    if (settings.trackLayout) armLayout(settings.trackLayout);
+    else { timer.current = null; session.current = null; resetRun(); }
     toast(id ? 'Session saved to History' : 'Session ended (no laps to save)');
   };
 
@@ -107,10 +143,9 @@ export default function TrackPage() {
     const heading = s.heading ?? gps.markerHeading;
     if (heading == null) { toast('Drive slowly across the line so the direction is known, then set it'); return; }
     await saveSession(); // keep the previous session's laps if the line is moved
-    timer.current = new LapTimer({ lat: s.lat, lon: s.lon, heading, widthM: 30 }, 15);
-    session.current = { id: uid('trk_'), startedAt: Date.now(), points: [{ t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy }] };
-    setSavedId(null); setPoints([]);
-    setLaps([]); setLapStart(null); setLastDelta(null); lapStartWall.current = null;
+    const layout: TrackLayout = { start: { lat: s.lat, lon: s.lon, heading, widthM: 30 }, finish: null, savedAt: Date.now() };
+    update({ trackLayout: layout });
+    armLayout(layout, { t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy });
     novaSay(novaLines.trackStart(), 'alert');
     toast('Start/finish line set here');
   };
@@ -139,8 +174,16 @@ export default function TrackPage() {
             <div className="center"><div className="tile-label">Best</div><div className="num track-sm">{fmtLap(best?.timeS ?? null)}</div></div>
             <div className="center"><div className="tile-label">Delta</div><div className={`num track-sm ${lastDelta == null ? '' : lastDelta <= 0 ? 'quality-good' : 'quality-poor'}`}>{lastDelta == null ? '--' : `${lastDelta > 0 ? '+' : ''}${lastDelta.toFixed(2)}`}</div></div>
           </div>
-          <button className="btn btn-primary btn-lg btn-block" onClick={setGate}><IconFlag /> {timer.current ? 'RESET LINE HERE' : 'SET START/FINISH HERE'}</button>
-          <div className="tiny dim center">{timer.current ? (lapStart ? `Lap ${laps.length + 1} in progress` : 'Line set — cross it to start lap 1') : 'Stop on the start/finish line (or roll across it slowly) and tap to set it. 30 m wide gate.'}</div>
+          <button className="btn btn-primary btn-lg btn-block" onClick={() => setPicker(true)}><IconFlag /> {timer.current ? 'EDIT LINES ON MAP' : 'MARK LINES ON MAP'}</button>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn btn-sm grow" onClick={setGate}>{timer.current ? 'Reset line here' : 'Set line where I am'}</button>
+            {settings.trackLayout && <button className="btn btn-sm btn-ghost" onClick={clearLayout}>Clear lines</button>}
+          </div>
+          <div className="tiny dim center">{!timer.current
+            ? 'Tap both edges of the track on the map to draw the line. Or stop on the line and use your GPS position.'
+            : timer.current.finish
+              ? (lapStart ? 'Run in progress, cross the finish line' : `Sprint: cross the start line to begin${laps.length ? ` run ${laps.length + 1}` : ''}`)
+              : (lapStart ? `Lap ${laps.length + 1} in progress` : 'Line set, cross it to start lap 1')}</div>
           {laps.length > 0 && (
             <div className="list" style={{ maxHeight: 160, overflow: 'auto' }}>
               {[...laps].reverse().map((l) => (
@@ -168,11 +211,20 @@ export default function TrackPage() {
             <div className="card-title" style={{ margin: 0 }}>Lap map</div>
             {savedId && <Link className="tiny" to={`/history/track/${savedId}`}>Saved in History</Link>}
           </div>
-          <LapMap key={laps.length} gate={timer.current.gate} laps={laps} points={points} unit={u} />
+          <LapMap key={laps.length} gate={timer.current.gate} finish={timer.current.finish} laps={laps} points={points} unit={u} />
         </section>
       )}
 
       <p className="tiny dim center"><IconWarn width={12} height={12} style={{ verticalAlign: '-2px' }} /> {TRACK_TEXT} Lap times come from phone GPS and are approximate.</p>
+
+      {picker && (
+        <GatePicker
+          initial={settings.trackLayout}
+          here={gps.sample ? { lat: gps.sample.lat, lon: gps.sample.lon } : null}
+          onSave={saveLayout}
+          onClose={() => setPicker(false)}
+        />
+      )}
 
       {!ack && (
         <Modal title="Track mode" onClose={() => setAck(true)}>

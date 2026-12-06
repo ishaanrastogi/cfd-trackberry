@@ -43,7 +43,7 @@ export default function TrackSessionPage() {
       </div>
       <div className="card">
         <div className="card-title">Lap map &amp; speed</div>
-        <LapMap gate={session.gate} laps={session.laps} points={session.points} unit={u} height={320} showChart />
+        <LapMap gate={session.gate} finish={session.finish ?? null} laps={session.laps} points={session.points} unit={u} height={320} showChart />
       </div>
       <div className="row"><button className="btn btn-sm" onClick={exportCsv}><IconDownload /> Laps CSV</button></div>
       <div className="tiny dim">Lap times and lines come from phone GPS (about one point per second on most phones) and are approximate.</div>
