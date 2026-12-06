@@ -107,6 +107,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   transition: background-color .2s ease, color .2s ease;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -129,7 +131,7 @@ p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- App shell ---------- */
-.app { display: flex; flex-direction: column; height: 100dvh; }
+.app { display: flex; flex-direction: column; height: 100vh; height: -webkit-fill-available; height: 100dvh; }
 .app-header {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -143,7 +145,7 @@ p { margin: 0; }
 .brand-name span { color: var(--muted); font-weight: 600; }
 .brand-tag { display: none; }
 .app-main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(var(--nav-h) + var(--safe-b) + 12px); }
-.app-main:has(> .live) { overflow: hidden; padding-bottom: calc(var(--nav-h) + var(--safe-b)); }
+.app-main.has-live { overflow: hidden; padding-bottom: calc(var(--nav-h) + var(--safe-b)); }
 .page { padding: 16px; max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .page-title { font-size: 24px; font-weight: 800; }
 .page-sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
@@ -196,7 +198,7 @@ p { margin: 0; }
   border: 1px solid var(--line-strong); background: var(--surface-3); color: var(--text);
   font-weight: 700; font-size: 14px; letter-spacing: 0.01em; cursor: pointer; text-decoration: none;
   transition: transform .08s ease, background .15s ease, border-color .15s, opacity .15s;
-  user-select: none;
+  -webkit-user-select: none; user-select: none;
 }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -211,7 +213,7 @@ p { margin: 0; }
 .icon-btn {
   width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center;
   background: var(--overlay); border: 1px solid var(--line); color: var(--text); cursor: pointer;
-  backdrop-filter: blur(10px); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--shadow);
 }
 .icon-btn svg { width: 20px; height: 20px; }
 .icon-btn.on { color: var(--accent); border-color: var(--accent); }
@@ -245,6 +247,7 @@ p { margin: 0; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field label, .field .label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .input, .select, .textarea {
+  font-size: 16px;
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px;
   background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--text); outline: none;
 }
@@ -268,13 +271,13 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 /* ---------- Alerts / banners ---------- */
 .banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.45; border: 1px solid transparent; color: var(--text); }
 .banner svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
-.banner.warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.banner.warn { background: var(--warn-soft); border-color: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
 .banner.warn svg { color: var(--warn); }
-.banner.danger { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.banner.danger { background: var(--bad-soft); border-color: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
 .banner.danger svg { color: var(--bad); }
-.banner.info { background: var(--info-soft); border-color: color-mix(in srgb, var(--info) 30%, transparent); }
+.banner.info { background: var(--info-soft); border-color: var(--info-soft); border-color: color-mix(in srgb, var(--info) 30%, transparent); }
 .banner.info svg { color: var(--info); }
-.banner.ok { background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 30%, transparent); }
+.banner.ok { background: var(--good-soft); border-color: var(--good-soft); border-color: color-mix(in srgb, var(--good) 30%, transparent); }
 .banner.ok svg { color: var(--good); }
 
 /* ---------- Empty / error states ---------- */
@@ -304,9 +307,9 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .more-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 14px; }
 
 /* ---------- Modal ---------- */
-.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; backdrop-filter: blur(4px); }
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .modal {
-  width: 100%; max-width: 560px; max-height: 92dvh; overflow: auto;
+  width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow: auto;
   background: var(--surface); border: 1px solid var(--line); border-radius: 22px 22px 0 0;
   padding: 18px 16px calc(18px + var(--safe-b));
   animation: slideUp .22s ease;
@@ -327,11 +330,11 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .speedo { position: relative; display: grid; place-items: center; container-type: inline-size; }
 .speedo svg { width: 100%; height: auto; display: block; }
 .speedo-readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.speedo-value { font-weight: 800; line-height: 0.9; font-size: 25cqw; }
-.speedo-unit { font-size: clamp(9px, 4.2cqw, 14px); font-weight: 700; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-top: 6px; }
+.speedo-value { font-weight: 800; line-height: 0.9; font-size: 52px; font-size: 25cqw; }
+.speedo-unit { font-size: 11px; font-size: clamp(9px, 4.2cqw, 14px); font-weight: 700; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-top: 6px; }
 .speedo-peak { font-size: 12px; color: var(--dim); margin-top: 6px; }
 .speedo-peak b { color: var(--accent); }
-.speedo.compact .speedo-value { font-size: 30cqw; }
+.speedo.compact .speedo-value { font-size: 56px; font-size: 30cqw; }
 .speedo-stale .speedo-value { color: var(--dim); }
 
 /* ---------- Live page ---------- */
@@ -343,7 +346,7 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .map-overlay-tr { position: absolute; right: 10px; top: 10px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
 .map-overlay-bl { position: absolute; left: 10px; bottom: 26px; right: 64px; z-index: 5; }
 .map-overlay-br { position: absolute; right: 10px; bottom: 26px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
-.status-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--overlay); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700; letter-spacing: .03em; backdrop-filter: blur(10px); box-shadow: var(--shadow); }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--overlay); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700; letter-spacing: .03em; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--shadow); }
 .live-controls { display: flex; gap: 8px; }
 .live-controls .btn { flex: 1; }
 .live-speedo-wrap { display: flex; gap: 14px; align-items: center; }
@@ -360,7 +363,7 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 :root[data-theme='dark'] .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 /* Map style picker popover */
-.popover { background: var(--overlay); border: 1px solid var(--line); border-radius: 14px; padding: 10px; min-width: 190px; backdrop-filter: blur(12px); display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+.popover { background: var(--overlay); border: 1px solid var(--line); border-radius: 14px; padding: 10px; min-width: 190px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
 
 /* Full-screen map */
 .live.fullscreen .live-panel { display: none; }
@@ -459,7 +462,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   .bottom-nav a { font-size: 10px; }
   .bottom-nav a .nav-ico { width: 48px; height: 30px; }
   .app-main { padding-left: calc(var(--rail-w) + var(--safe-l)); padding-right: var(--safe-r); padding-bottom: calc(12px + var(--safe-b)); }
-  .app-main:has(> .live) { padding-bottom: 0; }
+  .app-main.has-live { padding-bottom: 0; }
   .toast { bottom: calc(14px + var(--safe-b)); left: calc(50% + var(--rail-w) / 2); }
 
   /* Live: map on the left, gauge panel on the right */
@@ -504,4 +507,22 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 }
 @media (max-width: 360px) {
   .form-grid { grid-template-columns: 1fr; }
+}
+
+/* Short screens (iPhone SE / mini, landscape): tighter map buttons */
+@media (max-height: 720px) {
+  .map-overlay-tr { gap: 6px; top: 8px; right: 8px; }
+  .map-overlay-tr .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+  .map-overlay-tr .icon-btn svg { width: 18px; height: 18px; }
+}
+
+/* Narrow phones (iPhone SE / mini): keep the four stats inside their tiles */
+@media (max-width: 380px) {
+  .live-speedo-wrap { gap: 10px; }
+  .live-speedo-wrap .speedo { width: 42%; }
+  .live-speedo-wrap .tiles { gap: 6px; }
+  .live-speedo-wrap .tile { padding: 8px 8px; }
+  .live-speedo-wrap .tile-value { font-size: 17px; }
+  .live-speedo-wrap .tile-value small { font-size: 10px; margin-left: 2px; }
+  .live-speedo-wrap .tile-label { letter-spacing: 0.04em; }
 }

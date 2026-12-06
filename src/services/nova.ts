@@ -9,6 +9,7 @@
  * Nova speaks short, glanceless alerts so the driver never needs to look at the phone.
  * It never encourages speeding: higher thresholds are spoken as warnings.
  */
+import { unlockAudio } from './alerts';
 
 export interface NovaConfig {
   enabled: boolean;
@@ -57,18 +58,27 @@ function pickVoice(): SpeechSynthesisVoice | null {
 export function unlockNova() {
   if (!novaSupported() || unlocked) return;
   try {
-    const u = new SpeechSynthesisUtterance(' ');
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance('.');
     u.volume = 0;
-    window.speechSynthesis.speak(u);
+    u.rate = 2;
+    synth.speak(u);
+    synth.getVoices(); // iOS populates voices lazily
     unlocked = true;
   } catch { /* ignore */ }
 }
 
 export function installNovaUnlock() {
   if (typeof window === 'undefined') return;
-  const h = () => { unlockNova(); window.removeEventListener('pointerdown', h); window.removeEventListener('keydown', h); };
-  window.addEventListener('pointerdown', h, { once: true });
-  window.addEventListener('keydown', h, { once: true });
+  // iOS Safari only treats touchend / click / keydown as a user activation (not pointerdown/touchstart).
+  const events = ['touchend', 'click', 'keydown'] as const;
+  const h = () => {
+    unlockNova();
+    unlockAudio();
+    events.forEach((e) => window.removeEventListener(e, h, true));
+  };
+  events.forEach((e) => window.addEventListener(e, h, { capture: true, passive: true }));
   // Voices load asynchronously in Chrome.
   if (novaSupported()) window.speechSynthesis.onvoiceschanged = () => undefined;
 }
@@ -79,7 +89,9 @@ export type NovaPriority = 'info' | 'alert';
 export function novaSay(text: string, priority: NovaPriority = 'info', force = false): boolean {
   if (!novaSupported() || (!config.enabled && !force) || !text.trim()) return false;
   const synth = window.speechSynthesis;
-  if (priority === 'alert') synth.cancel();
+  if (priority === 'alert' && (synth.speaking || synth.pending)) synth.cancel();
+  // Safari can get stuck "paused" after the page was backgrounded.
+  if (synth.paused) synth.resume();
   else if (synth.speaking && Date.now() - lastSpokenAt < 8000 && synth.pending) return false; // don't pile up info lines
   const u = new SpeechSynthesisUtterance(text);
   const v = pickVoice();

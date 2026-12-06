@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   speedUnit: 'kmh',
   distanceUnit: 'km',
   smoothing: 'balanced',
-  accuracyThresholdM: 25,
+  accuracyThresholdM: 50,
   mapStyle: 'auto',
   trafficEnabled: true,
   trafficIncidents: true,
@@ -46,7 +46,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
 /** Migrate values from older versions (e.g. the retired 'midnight' theme and garage). */
 function normalise(s: AppSettings): AppSettings {
   const theme = (['system', 'light', 'dark'] as string[]).includes(s.theme) ? s.theme : 'dark';
-  return { ...s, theme, activeVehicleId: null };
+  // v2: the old 25 m default rejected most iPhone fixes indoors / in cities; 50 m is the new default.
+  const accuracyThresholdM = s.accuracyThresholdM === 25 ? 50 : s.accuracyThresholdM;
+  return { ...s, theme, accuracyThresholdM, activeVehicleId: null };
 }
 
 const media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;

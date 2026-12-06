@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
@@ -23,6 +23,7 @@ export default function RunDetailPage() {
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const pngRef = useRef<Blob | null>(null);
   const data = useLiveQuery(async () => {
     if (!id) return null;
     const run = await db.runs.get(id);
@@ -33,6 +34,25 @@ export default function RunDetailPage() {
     ]);
     return { run, samples, allRuns };
   }, [id]);
+  // Pre-render the share image so the native share sheet opens straight from the tap
+  // (iOS Safari rejects navigator.share if slow async work happens first). Rendering twice
+  // works around Safari drawing embedded images blank on the first pass.
+  const runId = data?.run.id;
+  useEffect(() => {
+    pngRef.current = null;
+    if (!runId) return;
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      try {
+        if (!cardRef.current) return;
+        await nodeToPng(cardRef.current);
+        if (!cardRef.current || cancelled) return;
+        pngRef.current = await nodeToPng(cardRef.current);
+      } catch { /* rendered on demand instead */ }
+    }, 400);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [runId, settings.speedUnit]);
+
   if (data === undefined) return <div className="page muted">Loading…</div>;
   if (data === null) return <div className="page"><EmptyState icon={<IconFlag />} title="Run not found" action={<Link className="btn" to="/history">Back</Link>} /></div>;
   const { run, samples, allRuns } = data;
@@ -49,7 +69,7 @@ export default function RunDetailPage() {
     if (!cardRef.current) return;
     setBusy(true);
     try {
-      const blob = await nodeToPng(cardRef.current);
+      const blob = pngRef.current ?? await nodeToPng(cardRef.current);
       if (mode === 'save') { savePng(blob, filename); toast('Image saved'); }
       else { const res = await sharePng(blob, filename, "CFD CREW Dragy", `${run.testName}: ${r.elapsedS?.toFixed(2)} s`); if (res === 'downloaded') toast('Sharing not supported — image downloaded'); }
     } catch (e) {

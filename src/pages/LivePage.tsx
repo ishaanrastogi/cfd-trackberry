@@ -53,7 +53,13 @@ export default function LivePage() {
   }, [settings.keepScreenAwake, gps.status]);
 
   const sample = gps.sample;
-  const position = useMemo(() => (sample ? { lat: sample.lat, lon: sample.lon, accuracy: sample.accuracy } : null), [sample]);
+  // Show the accepted position; before the first accepted fix, show the rough (rejected) one so the map isn't empty.
+  const lastFix = gps.lastFix;
+  const position = useMemo(() => {
+    if (sample) return { lat: sample.lat, lon: sample.lon, accuracy: sample.accuracy };
+    if (lastFix) return { lat: lastFix.lat, lon: lastFix.lon, accuracy: lastFix.accuracy };
+    return null;
+  }, [sample, lastFix]);
   const trafficCfg = { key: tomtomKey, proxyUrl: trafficProxyUrl, version: settings.trafficApiVersion };
   const configured = isTrafficConfigured(trafficCfg);
   const freshness = trafficFreshness({ configured, enabled: settings.trafficEnabled, online, lastSuccess: traffic.lastSuccess, lastError: traffic.lastError, refreshS: settings.trafficRefreshS, now });
@@ -122,6 +128,7 @@ export default function LivePage() {
           }} aria-label="Toggle traffic overlay" aria-pressed={settings.trafficEnabled}><IconTraffic /></button>
           <button className={`icon-btn ${settings.novaEnabled ? 'on' : ''}`} onClick={() => { const on = !settings.novaEnabled; update({ novaEnabled: on }); if (!on) novaStop(); toast(on ? 'Nova voice on' : 'Nova muted'); }} aria-pressed={settings.novaEnabled} aria-label="Toggle Nova voice alerts">{settings.novaEnabled ? <IconVolume /> : <IconMute />}</button>
           <button className="icon-btn" onClick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen map'}>{fullscreen ? <IconShrink /> : <IconExpand />}</button>
+          <button className={`icon-btn ${follow ? 'on' : ''}`} onClick={() => { setFollow(true); setRecenter((n) => n + 1); }} aria-label="Recenter and follow"><IconLocate /></button>
           {showStyles && (
             <div className="popover" style={{ position: 'absolute', right: 52, top: 0 }}>
               <div className="card-title" style={{ margin: 0 }}>Map style</div>
@@ -137,9 +144,6 @@ export default function LivePage() {
               {!maptilerKey && <div className="tiny dim">Satellite needs a MapTiler key (Settings › Map).</div>}
             </div>
           )}
-        </div>
-        <div className="map-overlay-br">
-          <button className={`icon-btn ${follow ? 'on' : ''}`} onClick={() => { setFollow(true); setRecenter((n) => n + 1); }} aria-label="Recenter and follow"><IconLocate /></button>
         </div>
         {mapError && <div className="map-overlay-bl"><Banner kind="warn">{mapError}</Banner></div>}
       </section>
@@ -322,14 +326,30 @@ function Legend({ color, label }: { color: string; label: string }) {
   return <span className="row tiny muted" style={{ gap: 6 }}><span style={{ width: 18, height: 4, borderRadius: 2, background: color, display: 'inline-block' }} />{label}</span>;
 }
 
+const IS_IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+function LocationHelp() {
+  return IS_IOS ? (
+    <ol className="small" style={{ margin: '6px 0 0', paddingLeft: 18, lineHeight: 1.5 }}>
+      <li>iPhone <b>Settings › Privacy &amp; Security › Location Services</b>: turn it <b>On</b>.</li>
+      <li>In that list open <b>Safari Websites</b>: choose <b>While Using the App</b> (or Ask Next Time) and turn <b>Precise Location</b> on.</li>
+      <li>In Safari tap <b>aA</b> in the address bar › <b>Website Settings</b> › <b>Location</b> › <b>Allow</b>, then reload.</li>
+    </ol>
+  ) : (
+    <div className="small" style={{ marginTop: 6 }}>Tap the lock / settings icon next to the address › Permissions › Location › Allow, then reload. Also check the phone&apos;s Location setting is on.</div>
+  );
+}
+
 /** GPS permission / unavailable / lost states. */
 function GpsGate() {
   const gps = useGps();
+  const { settings } = useSettings();
   if (gps.status === 'active') return null;
-  if (gps.status === 'unsupported') return <Banner kind="danger">This browser does not support GPS location. Use a modern mobile browser such as Chrome (Android) or Safari (iOS).</Banner>;
+  if (gps.status === 'unsupported') return <Banner kind="danger">This browser does not support GPS location. On iPhone use Safari; on Android use Chrome.</Banner>;
   if (gps.status === 'denied') return (
     <Banner kind="danger">
-      <strong>Location permission denied.</strong> CFD CREW Dragy needs precise location to measure speed. Enable location for this site in your browser settings (iOS: Settings › Safari › Location; Android Chrome: tap the lock icon › Permissions › Location), then reload.
+      <strong>Location is blocked.</strong> CFD CREW Dragy needs your location to measure speed.
+      <LocationHelp />
       <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => window.location.reload()}>Reload</button></div>
     </Banner>
   );
@@ -338,13 +358,23 @@ function GpsGate() {
       <div className="row-between">
         <div>
           <div style={{ fontWeight: 800 }}>Enable GPS</div>
-          <div className="small muted">Precise location is used on this device only to show live speed and record trips.</div>
+          <div className="small muted">Your location stays on this device. It is used to show live speed and record trips.</div>
         </div>
         <button className="btn btn-primary" onClick={gps.start}>Allow</button>
       </div>
     </div>
   );
-  if (gps.status === 'lost') return <Banner kind="warn"><strong>GPS signal lost.</strong> Speed shown is not current. Recording will resume automatically when the signal returns; the gap is marked in the trip.</Banner>;
-  if (gps.status === 'unavailable') return <Banner kind="warn"><strong>No GPS fix.</strong> Make sure Location Services are on and move to an area with a clear view of the sky.</Banner>;
-  return <Banner kind="info">Acquiring GPS fix…{gps.lastRejection ? ` (${gps.lastRejection})` : ''}</Banner>;
+  // Fixes are arriving but all are too rough (typically iPhone "Precise Location" off, or indoors).
+  const rough = gps.lastFix && gps.lastFix.accuracy > settings.accuracyThresholdM;
+  if (rough && gps.lastFix) return (
+    <Banner kind="warn">
+      <strong>Location is only approximate (±{Math.round(gps.lastFix.accuracy)} m).</strong> Speed needs ±{settings.accuracyThresholdM} m or better.
+      {gps.lastFix.accuracy > 500
+        ? (IS_IOS ? <> Turn on <b>Precise Location</b>: Settings › Privacy &amp; Security › Location Services › Safari Websites › Precise Location.</> : <> Turn on precise / high-accuracy location in your phone settings.</>)
+        : <> Go outside with a clear view of the sky and wait a few seconds.</>}
+    </Banner>
+  );
+  if (gps.status === 'lost') return <Banner kind="warn"><strong>GPS signal lost.</strong> Speed shown is not current. Recording resumes automatically when the signal returns, and the gap is marked in the trip.</Banner>;
+  if (gps.status === 'unavailable') return <Banner kind="warn"><strong>No GPS fix.</strong> Check Location Services is on, then move to an area with a clear view of the sky.<LocationHelp /></Banner>;
+  return <Banner kind="info">Finding your location…</Banner>;
 }

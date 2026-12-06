@@ -1,4 +1,4 @@
-import { NavLink, Link, Outlet } from 'react-router-dom';
+import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
 import { LogoMark, Wordmark, APP_NAME, APP_TAGLINE } from './Logo';
 import { IconFlag, IconHistory, IconLive, IconSettings, IconTimer, IconWifiOff } from './Icons';
 import { GpsStatusPill } from './GpsStatus';
@@ -16,6 +16,7 @@ const NAV = [
 
 export function Layout() {
   const online = useOnline();
+  const { pathname } = useLocation();
   return (
     <div className="app">
       <header className="app-header">
@@ -28,7 +29,7 @@ export function Layout() {
       {!online && (
         <div className="offline-pill"><span className="chip amber"><IconWifiOff width={12} height={12} /> Offline · maps and traffic need internet</span></div>
       )}
-      <main className="app-main">
+      <main className={`app-main ${pathname === '/live' ? 'has-live' : ''}`}>
         <Outlet />
       </main>
       <nav className="bottom-nav" aria-label="Main navigation">

@@ -63,6 +63,9 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     build: {
+      // Older iPhones: transpile syntax down to Safari 15 / iOS 15 (default target is Safari 16.4).
+      target: ['es2020', 'safari15', 'ios15', 'chrome100', 'firefox100', 'edge100'],
+      cssTarget: ['safari15', 'ios15', 'chrome100', 'firefox100'],
       sourcemap: false,
       chunkSizeWarningLimit: 1800,
       rollupOptions: {

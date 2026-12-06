@@ -1,9 +1,30 @@
 // Sound and vibration feedback (used for performance test events). Respects user settings.
 let ctx: AudioContext | null = null;
 
+function audioCtor(): typeof AudioContext | undefined {
+  return window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+}
+
+/** iOS Safari starts audio "suspended" until a user gesture: create/resume and play one silent frame. */
+export function unlockAudio(): void {
+  try {
+    const AC = audioCtor();
+    if (!AC) return;
+    ctx ??= new AC();
+    if (ctx.state === 'suspended') void ctx.resume();
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function beep(freq = 880, durationMs = 120, volume = 0.15): void {
   try {
-    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AC = audioCtor();
     if (!AC) return;
     ctx ??= new AC();
     if (ctx.state === 'suspended') void ctx.resume();
@@ -25,7 +46,7 @@ export function beep(freq = 880, durationMs = 120, volume = 0.15): void {
 
 export function vibrate(pattern: number | number[]): void {
   try {
-    if ('vibrate' in navigator) navigator.vibrate(pattern);
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
   } catch {
     /* ignore */
   }
