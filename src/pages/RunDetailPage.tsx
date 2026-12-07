@@ -12,6 +12,7 @@ import { IconBack, IconDownload, IconFlag, IconShare, IconTrash } from '../compo
 import { GPS_DISCLAIMER } from '../components/SafetyNotice';
 import { nodeToPng, savePng, sharePng } from '../services/share';
 import { ShareLong } from '../components/ShareLong';
+import { ExportZip } from '../components/ExportZip';
 import { fmtDateTime } from '../utils/format';
 import { speedFromKmh, speedLabel } from '../utils/units';
 import { accelTime, speedDistance, speedTime } from '../utils/series';
@@ -167,6 +168,10 @@ export default function RunDetailPage() {
         <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `dragy-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
         <button className="btn grow" onClick={() => downloadText(JSON.stringify({ app: "CFD CREW Dragy", run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2), `dragy-run-${run.id}.json`, 'application/json')}><IconDownload /> JSON</button>
         <Link className="btn grow" to={`/history/compare?ids=${run.id}${pb && pb.id !== run.id ? ',' + pb.id : ''}`}>Compare</Link>
+      </div>
+      <div className="card">
+        <div className="card-title">Export this run</div>
+        <ExportZip label="Export run (zip: CSV, JSON, Excel)" prepare={(m) => m.exportOne({ kind: 'run', id: run.id })} />
       </div>
       <div className="tiny dim">{GPS_DISCLAIMER}</div>
 

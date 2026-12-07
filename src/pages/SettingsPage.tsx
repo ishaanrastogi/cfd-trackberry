@@ -6,6 +6,7 @@ import { Banner, Modal, Segmented, Switch, toast } from '../components/ui';
 import { IconChevron, IconDownload, IconUpload, IconTrash, IconTraffic } from '../components/Icons';
 import { LogoMark } from '../components/Logo';
 import { GPS_DISCLAIMER, SAFETY_TEXT, TRACK_TEXT } from '../components/SafetyNotice';
+import { ExportZip } from '../components/ExportZip';
 import { createBackup, deleteAllData, restoreBackup } from '../database/backup';
 import { db, requestPersistentStorage } from '../database/db';
 import { downloadText, toCsv } from '../utils/csv';
@@ -125,6 +126,15 @@ export default function SettingsPage() {
         <Link to="/settings/traffic" className="list-item"><IconTraffic width={20} height={20} className="red" /><div className="grow"><div className="li-title">Traffic provider</div><div className="li-sub">TomTom key, overlay, incidents, refresh interval</div></div><IconChevron width={18} height={18} /></Link>
       </div>
 
+
+      <div className="card">
+        <div className="card-title">Export my data</div>
+        <ExportZip
+          label="Export my data (zip)"
+          hint="One zip with a folder for every trip, track session and test. Each folder has CSV, JSON and Excel (.xlsx) files, plus an overview spreadsheet."
+          prepare={async (m, progress) => { const r = await m.exportAll(progress); return { ...r, note: `${r.counts.trips} trips, ${r.counts.track} track sessions, ${r.counts.runs} test runs` }; }}
+        />
+      </div>
 
       <div className="card">
         <div className="card-title">Data backup & restore</div>

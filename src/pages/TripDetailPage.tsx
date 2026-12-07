@@ -13,6 +13,7 @@ import { distanceFromM, distanceLabel, speedFromMs, speedLabel } from '../utils/
 import { tripSpeedDistance, tripSpeedTime } from '../utils/series';
 import { downloadText, toCsv } from '../utils/csv';
 import { ShareLong } from '../components/ShareLong';
+import { ExportZip } from '../components/ExportZip';
 import { fmtTime } from '../utils/format';
 
 export default function TripDetailPage() {
@@ -84,7 +85,11 @@ export default function TripDetailPage() {
       <RouteMap points={samples.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed, segment: s.segment }))} />
       <div className="card"><div className="card-title">Speed vs time</div><XYChart series={[{ label: 'Speed', points: tripSpeedTime(samples, u) }]} xLabel="min" yLabel={speedLabel(u)} yMin={0} fill /></div>
       <div className="card"><div className="card-title">Speed vs distance</div><XYChart series={[{ label: 'Speed', points: tripSpeedDistance(samples, u, settings.distanceUnit === 'km') }]} xLabel={distanceLabel(settings.distanceUnit)} yLabel={speedLabel(u)} yMin={0} /></div>
-      <div className="row"><button className="btn grow" onClick={exportCsv}><IconDownload /> CSV</button><button className="btn grow" onClick={exportJson}><IconDownload /> JSON</button></div>
+      <div className="card">
+        <div className="card-title">Export this trip</div>
+        <ExportZip label="Export trip (zip: CSV, JSON, Excel)" prepare={(m) => m.exportOne({ kind: 'trip', id: trip.id })} />
+        <div className="row" style={{ marginTop: 8 }}><button className="btn btn-sm btn-ghost grow" onClick={exportCsv}><IconDownload /> CSV only</button><button className="btn btn-sm btn-ghost grow" onClick={exportJson}><IconDownload /> JSON only</button></div>
+      </div>
 
       {confirm && (
         <Modal title="Delete trip?" onClose={() => setConfirm(false)}>

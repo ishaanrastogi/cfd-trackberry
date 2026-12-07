@@ -9,6 +9,7 @@ import { IconBack, IconDownload, IconFlag, IconTrash } from '../components/Icons
 import { fmtDateTime } from '../utils/format';
 import { fmtLapTime, lapPoints } from '../utils/laps';
 import { ShareLong } from '../components/ShareLong';
+import { ExportZip } from '../components/ExportZip';
 import { fmtDuration } from '../utils/format';
 import type { LongImageSpec } from '../services/longImage';
 import { speedFromMs, speedLabel } from '../utils/units';
@@ -75,7 +76,11 @@ export default function TrackSessionPage() {
         <div className="card-title">Lap map &amp; speed</div>
         <LapMap gate={session.gate} finish={session.finish ?? null} laps={session.laps} points={session.points} unit={u} height={320} showChart />
       </div>
-      <div className="row"><button className="btn btn-sm" onClick={exportCsv}><IconDownload /> Laps CSV</button></div>
+      <div className="card">
+        <div className="card-title">Export this session</div>
+        <ExportZip label="Export session (zip: CSV, JSON, Excel)" prepare={(m) => m.exportOne({ kind: 'track', id: session.id })} />
+        <div className="row" style={{ marginTop: 8 }}><button className="btn btn-sm btn-ghost" onClick={exportCsv}><IconDownload /> Laps CSV only</button></div>
+      </div>
       <div className="tiny dim">Lap times and lines come from phone GPS (about one point per second on most phones) and are approximate.</div>
       {confirm && (
         <Modal title="Delete this session?" onClose={() => setConfirm(false)}>

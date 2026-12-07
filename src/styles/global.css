@@ -560,3 +560,5 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 html.picker-open, html.picker-open body { overflow: hidden; }
 .share-long-preview { max-height: 420px; overflow-y: auto; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px; background: #0a0a0b; -webkit-overflow-scrolling: touch; }
 .share-long-preview img { display: block; width: 100%; height: auto; }
+.export-ready { border: 1px solid var(--line-strong, var(--line)); border-radius: 14px; padding: 12px; background: var(--surface-2); }
+.export-ready b { word-break: break-all; }
