@@ -7,7 +7,10 @@ import { LapMap } from '../components/LapMap';
 import { EmptyState, Modal, Tile, toast } from '../components/ui';
 import { IconBack, IconDownload, IconFlag, IconTrash } from '../components/Icons';
 import { fmtDateTime } from '../utils/format';
-import { fmtLapTime } from '../utils/laps';
+import { fmtLapTime, lapPoints } from '../utils/laps';
+import { ShareLong } from '../components/ShareLong';
+import { fmtDuration } from '../utils/format';
+import type { LongImageSpec } from '../services/longImage';
 import { speedFromMs, speedLabel } from '../utils/units';
 import { downloadText, toCsv } from '../utils/csv';
 
@@ -41,6 +44,33 @@ export default function TrackSessionPage() {
         <Tile label="Laps" value={session.laps.length} />
         <Tile label="Top speed" value={Math.round(speedFromMs(top, u))} unit={speedLabel(u)} />
       </div>
+      <ShareLong
+        renderKey={`${session.id}-${session.laps.length}-${u}`}
+        filename={`CFD-Dragy-track-${new Date(session.startedAt).toISOString().slice(0, 10)}.png`}
+        text={`Best lap ${fmtLapTime(session.bestLapS)} (${session.laps.length} laps)`}
+        contents="the best lap on a map, your best and average lap, every lap time and the speed graph"
+        build={(): LongImageSpec => {
+          const best = session.laps.reduce<typeof session.laps[number] | null>((b, l) => (!b || l.timeS < b.timeS ? l : b), null);
+          const bp = best ? lapPoints(session.points, best) : session.points;
+          const sprint = !!session.finish;
+          return {
+            kind: sprint ? 'Track session · sprint' : 'Track session',
+            title: session.name.startsWith('Track session') ? 'Track session' : session.name,
+            subtitle: fmtDateTime(session.startedAt),
+            hero: { label: sprint ? 'Best run' : 'Best lap', value: fmtLapTime(session.bestLapS) },
+            stats: [
+              { label: sprint ? 'Runs' : 'Laps', value: String(session.laps.length) },
+              { label: sprint ? 'Average run' : 'Average lap', value: fmtLapTime(avg) },
+              { label: 'Top speed', value: String(Math.round(speedFromMs(top, u))), unit: speedLabel(u) },
+              { label: 'Session time', value: fmtDuration(Math.max(0, (session.endedAt - session.startedAt) / 1000)) },
+            ],
+            route: { points: bp.map((p) => ({ lat: p.lat, lon: p.lon, speed: p.speed })), background: session.points.map((p) => ({ lat: p.lat, lon: p.lon })), gate: session.gate, finish: session.finish ?? null, caption: best ? `${sprint ? 'Run' : 'Lap'} ${best.n}, the best one` : undefined },
+            chart: bp.length > 1 ? { title: `Speed on the best ${sprint ? 'run' : 'lap'}`, points: bp.map((p) => ({ x: (p.t - bp[0].t) / 1000, y: speedFromMs(p.speed, u) })), xLabel: 'seconds', yLabel: speedLabel(u) } : undefined,
+            table: { title: sprint ? 'Runs' : 'Lap times', rows: session.laps.slice(0, 40).map((l) => ({ left: `${sprint ? 'Run' : 'Lap'} ${l.n}${best?.n === l.n ? '  ★' : ''}`, right: fmtLapTime(l.timeS), note: best && best.n !== l.n ? `+${(l.timeS - best.timeS).toFixed(2)}` : l.estimated ? 'est.' : undefined, highlight: best?.n === l.n })) },
+            footnote: session.laps.length > 40 ? `Showing the first 40 of ${session.laps.length} laps. Phone GPS, times are approximate.` : undefined,
+          };
+        }}
+      />
       <div className="card">
         <div className="card-title">Lap map &amp; speed</div>
         <LapMap gate={session.gate} finish={session.finish ?? null} laps={session.laps} points={session.points} unit={u} height={320} showChart />

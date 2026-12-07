@@ -558,3 +558,5 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .line-summary { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .gate-flag-finish { background: #ef4444; color: #fff; }
 html.picker-open, html.picker-open body { overflow: hidden; }
+.share-long-preview { max-height: 420px; overflow-y: auto; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px; background: #0a0a0b; -webkit-overflow-scrolling: touch; }
+.share-long-preview img { display: block; width: 100%; height: auto; }

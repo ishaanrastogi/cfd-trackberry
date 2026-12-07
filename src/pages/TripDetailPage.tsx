@@ -12,6 +12,8 @@ import { fmtDateTime, fmtDuration } from '../utils/format';
 import { distanceFromM, distanceLabel, speedFromMs, speedLabel } from '../utils/units';
 import { tripSpeedDistance, tripSpeedTime } from '../utils/series';
 import { downloadText, toCsv } from '../utils/csv';
+import { ShareLong } from '../components/ShareLong';
+import { fmtTime } from '../utils/format';
 
 export default function TripDetailPage() {
   const { id } = useParams();
@@ -54,6 +56,30 @@ export default function TripDetailPage() {
         <Tile label="Average speed" value={speedFromMs(trip.avgSpeed, u).toFixed(1)} unit={speedLabel(u)} />
         <Tile label="Max speed" value={speedFromMs(trip.maxSpeed, u).toFixed(1)} unit={speedLabel(u)} />
       </div>
+      <ShareLong
+        renderKey={`${trip.id}-${trip.name}-${samples.length}-${u}-${settings.distanceUnit}`}
+        filename={`CFD-Dragy-trip-${new Date(trip.startedAt).toISOString().slice(0, 10)}.png`}
+        text={`${trip.name}: ${distanceFromM(trip.distanceM, settings.distanceUnit).toFixed(1)} ${distanceLabel(settings.distanceUnit)}, top ${Math.round(speedFromMs(trip.maxSpeed, u))} ${speedLabel(u)}`}
+        contents="the route on a map, distance, time, average and top speed, and the speed graph"
+        build={() => {
+          const step = Math.max(1, Math.ceil(samples.length / 3000));
+          const pts = samples.filter((_, i) => i % step === 0 || i === samples.length - 1);
+          return {
+            kind: 'Trip',
+            title: trip.name,
+            subtitle: `${fmtDateTime(trip.startedAt)} to ${fmtTime(trip.endedAt)}`,
+            hero: { label: 'Distance', value: distanceFromM(trip.distanceM, settings.distanceUnit).toFixed(2), unit: distanceLabel(settings.distanceUnit) },
+            stats: [
+              { label: 'Time', value: fmtDuration(trip.durationS) },
+              { label: 'Top speed', value: speedFromMs(trip.maxSpeed, u).toFixed(0), unit: speedLabel(u) },
+              { label: 'Average speed', value: speedFromMs(trip.avgSpeed, u).toFixed(0), unit: speedLabel(u) },
+              { label: 'GPS points', value: String(trip.sampleCount) },
+            ],
+            route: { points: pts.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed, segment: s.segment })) },
+            chart: { title: 'Speed over time', points: tripSpeedTime(samples, u), xLabel: 'minutes', yLabel: speedLabel(u) },
+          };
+        }}
+      />
       <div className="tiny dim">{trip.sampleCount} GPS samples · {trip.gapCount} signal gap(s) · ended {fmtDateTime(trip.endedAt)}</div>
       <RouteMap points={samples.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed, segment: s.segment }))} />
       <div className="card"><div className="card-title">Speed vs time</div><XYChart series={[{ label: 'Speed', points: tripSpeedTime(samples, u) }]} xLabel="min" yLabel={speedLabel(u)} yMin={0} fill /></div>

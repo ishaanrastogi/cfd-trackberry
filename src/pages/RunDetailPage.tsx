@@ -11,6 +11,7 @@ import { Banner, EmptyState, Modal, QualityChip, Tile, toast } from '../componen
 import { IconBack, IconDownload, IconFlag, IconShare, IconTrash } from '../components/Icons';
 import { GPS_DISCLAIMER } from '../components/SafetyNotice';
 import { nodeToPng, savePng, sharePng } from '../services/share';
+import { ShareLong } from '../components/ShareLong';
 import { fmtDateTime } from '../utils/format';
 import { speedFromKmh, speedLabel } from '../utils/units';
 import { accelTime, speedDistance, speedTime } from '../utils/series';
@@ -138,6 +139,29 @@ export default function RunDetailPage() {
           </div>
         </div>
       )}
+
+      <ShareLong
+        renderKey={`${run.id}-${samples.length}-${u}-${isPb}`}
+        filename={filename.replace('.png', '-long.png')}
+        text={`${run.testName}: ${r.elapsedS?.toFixed(2) ?? '--'} s`}
+        contents="the time, splits, speeds, the speed graph and the route"
+        build={() => ({
+          kind: isPb ? 'Performance run · personal best' : 'Performance run',
+          title: run.testName,
+          subtitle: fmtDateTime(run.startedAt),
+          hero: { label: r.completed ? 'Time' : 'Incomplete run', value: r.elapsedS != null ? r.elapsedS.toFixed(2) : '--', unit: 's' },
+          stats: [
+            { label: 'Trap speed', value: fmtKmh(r.trapSpeedKmh), unit: speedLabel(u) },
+            { label: 'Peak speed', value: fmtKmh(r.peakSpeedKmh), unit: speedLabel(u) },
+            { label: 'Distance', value: r.distanceM != null ? r.distanceM.toFixed(0) : '--', unit: 'm' },
+            { label: 'Peak accel', value: r.peakAccelMs2 != null ? (r.peakAccelMs2 / 9.80665).toFixed(2) : '--', unit: 'g' },
+          ],
+          route: samples.length > 1 ? { points: samples.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed })) } : undefined,
+          chart: { title: 'Speed over time', points: speedTime(chartSamples, t0, u), xLabel: 'seconds', yLabel: speedLabel(u) },
+          table: r.splits.length ? { title: 'Splits', rows: r.splits.map((s) => ({ left: s.label, right: `${s.elapsedS.toFixed(2)} s`, note: s.estimated ? 'est.' : undefined })) } : undefined,
+          footnote: `GPS quality ${r.quality.grade} (${r.quality.score}/100). Phone GPS, times are approximate.`,
+        })}
+      />
 
       <div className="row">
         <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `dragy-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
