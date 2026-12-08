@@ -27,7 +27,7 @@ function profile(t: number, tLaunch: number) {
   return { v: 0, a: 0 };
 }
 
-function simulate(tLaunch: number, durS: number, noise = 0.25) {
+function simulate(tLaunch: number, durS: number, noise = 0.25, linSign = 1, noLin = false) {
   const f = new MotionFusion();
   const T0 = 1_700_000_000_000;
   const gps: { t: number; speed: number }[] = [];
@@ -36,7 +36,7 @@ function simulate(tLaunch: number, durS: number, noise = 0.25) {
     const { a } = profile(ts, tLaunch);
     const lin: V3 = [F[0] * a + rnd() * noise, F[1] * a + rnd() * noise, F[2] * a + rnd() * noise];
     const aig: V3 = [lin[0] + U[0] * G, lin[1] + U[1] * G, lin[2] + U[2] * G];
-    f.motion(t, aig, lin);
+    f.motion(t, aig, noLin ? null : (lin.map((x) => x * linSign) as V3));
     if (k % 60 === 0) { const s = { t, speed: profile(ts, tLaunch).v }; gps.push(s); f.gps(s); }
   }
   return { f, gps, T0 };
@@ -100,5 +100,12 @@ describe('sensor fusion', () => {
     expect(fused.fusion).toBeTruthy();
     expect(Math.abs(fused.elapsedS! - truth)).toBeLessThan(0.05);
     expect(Math.abs(raw.elapsedS! - truth)).toBeGreaterThan(Math.abs(fused.elapsedS! - truth));
+  });
+  it.each([['flipped linear-acceleration sign', -1, false], ['no OS gravity split (low-pass)', 1, true]] as const)('handles Android sensor differences: %s', (_n, sign, noLin) => {
+    const { f, T0 } = simulate(2.4, 70, 0.25, sign, noLin);
+    expect(f.state).toBe('fused');
+    const tr = f.traceRange(T0 + 63.0 * 1000, T0 + 66.9 * 1000);
+    const err = tr.map((p) => Math.abs(p.v - profile((p.t - T0) / 1000, 2.4).v));
+    expect(Math.max(...err)).toBeLessThan(noLin ? 2.0 : 1.0);
   });
 });

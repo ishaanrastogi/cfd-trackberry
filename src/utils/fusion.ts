@@ -59,11 +59,27 @@ export class ImuLog {
 /** Separates gravity from linear acceleration. Uses the OS split when available, else a low-pass filter. */
 export class GravitySplitter {
   private g: V3 | null = null;
+  private age = 0;
+  /** True while the car is known to be standing still (from GPS): gravity can be re-learned quickly. */
+  still = false;
   /** Returns horizontal acceleration (phone frame) or null while warming up. */
   process(dtS: number, aig: V3 | null, lin: V3 | null): V3 | null {
     if (!aig) return null;
+    // Some browsers/devices report "acceleration" with the opposite sign to "accelerationIncludingGravity".
+    // Pick whichever combination gives a gravity of ~9.8 m/s²; otherwise ignore the OS split.
+    if (lin) {
+      const a = norm(sub(aig, lin)), b = norm(add(aig, lin));
+      if (Math.abs(b - G) + 0.5 < Math.abs(a - G)) lin = scl(lin, -1);
+      else if (Math.abs(a - G) > 2.5) lin = null;
+    }
     const gRaw: V3 = lin ? sub(aig, lin) : aig;
-    const k = this.g ? 1 - Math.exp(-dtS / (lin ? 0.15 : 0.8)) : 1;
+    // Without the OS split (phones with no gyro), the mount is fixed so gravity in the phone frame is constant:
+    // learn it fast at start-up and when parked, and only very slowly while driving so that long, hard
+    // accelerations are not mistaken for gravity.
+    this.age += dtS;
+    const quiet = this.g ? norm(sub(gRaw, this.g)) < 0.6 : true;
+    const tau = lin ? 0.15 : this.age < 2 || (this.still && quiet) ? 0.4 : 30;
+    const k = this.g ? 1 - Math.exp(-dtS / tau) : 1;
     this.g = this.g ? add(this.g, scl(sub(gRaw, this.g), k)) : gRaw;
     const gn = norm(this.g);
     if (gn < 7 || gn > 12.5) return null; // not a sane gravity reading
@@ -193,6 +209,7 @@ export class MotionFusion {
         }
       }
     }
+    this.split.still = s.speed < 0.4;
     // Zero-velocity update when parked: removes drift and bias.
     const recent = this.log.range(s.t - 600, s.t);
     const quiet = recent.length > 5 && recent.every((p) => p.mag < 0.35);

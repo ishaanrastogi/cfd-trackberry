@@ -23,7 +23,9 @@ class FusionService {
     if (!aig) return;
     if (!this.gotEvent) { this.gotEvent = true; this.setAccess('granted'); }
     // Event timestamps are relative to the page's time origin; convert to epoch ms like GPS times.
-    const t = typeof e.timeStamp === 'number' && e.timeStamp > 0 && performance.timeOrigin ? performance.timeOrigin + e.timeStamp : Date.now();
+    // Older Android WebViews give an epoch timestamp instead.
+    const ts = e.timeStamp;
+    const t = typeof ts !== 'number' || !(ts > 0) ? Date.now() : ts > 1e12 ? ts : performance.timeOrigin ? performance.timeOrigin + ts : Date.now();
     this.engine.motion(t, aig, lin);
   };
 
