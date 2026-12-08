@@ -109,6 +109,7 @@ export default function SettingsPage() {
           <div className="help">Threshold crossings are only estimated between valid samples at most this far apart (flagged "est."). Set 0 to disable estimates entirely (results use conservative sample times).</div>
         </div>
         <Row t="Sound alerts" d="Beeps when armed, at launch and at finish."><div className="row"><button className="btn btn-sm btn-ghost" onClick={() => alertEvent('finish', { sound: true, vibration: false })}>Test</button><Switch checked={s.soundAlerts} onChange={(v) => update({ soundAlerts: v })} label="Sound alerts" /></div></Row>
+        <Row t="Sensor fusion (Track & launch)" d="Combines GPS with the phone's motion sensors for sharper launch and lap timing and a smoother speedo. Needs a firm phone mount. iPhone asks for Motion access once."><Switch checked={s.sensorFusion} onChange={(v) => update({ sensorFusion: v })} label="Sensor fusion" /></Row>
         <Row t="Vibration alerts" d={'vibrate' in navigator ? 'Supported on this device.' : 'Not supported by this browser (e.g. iOS Safari).'}><div className="row"><button className="btn btn-sm btn-ghost" onClick={() => alertEvent('finish', { sound: false, vibration: true })}>Test</button><Switch checked={s.vibrationAlerts} onChange={(v) => update({ vibrationAlerts: v })} label="Vibration alerts" /></div></Row>
       </div>
 

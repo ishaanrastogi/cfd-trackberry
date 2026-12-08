@@ -5,6 +5,8 @@ import { db } from '../database/db';
 import { uid } from '../utils/id';
 import { LapMap } from '../components/LapMap';
 import { GatePicker } from '../components/GatePicker';
+import { FusionBadge } from '../components/FusionBadge';
+import { useFusion } from '../hooks/fusion';
 import type { TrackLayout, TrackPoint, TrackSession } from '../types';
 import { useGps, useSampleFresh } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
@@ -32,6 +34,7 @@ export default function TrackPage() {
   const fresh = useSampleFresh();
   const { settings, update } = useSettings();
   const [picker, setPicker] = useState(false);
+  const fz = useFusion();
   const timer = useRef<LapTimer | null>(null);
   const [laps, setLaps] = useState<Lap[]>([]);
   const [lapStart, setLapStart] = useState<number | null>(null);
@@ -66,7 +69,7 @@ export default function TrackPage() {
     return () => { void releaseWakeLock(); };
   }, []);
   useEffect(() => {
-    const id = window.setInterval(() => tick((n) => n + 1), 60);
+    const id = window.setInterval(() => tick((n) => n + 1), 33);
     return () => window.clearInterval(id);
   }, []);
 
@@ -103,6 +106,8 @@ export default function TrackPage() {
 
   const armLayout = (layout: TrackLayout, firstPoint?: TrackPoint) => {
     timer.current = new LapTimer(layout.start, 15, layout.finish);
+    // Sensor fusion: place line crossings using the speed profile between GPS fixes.
+    timer.current.timeRefiner = (t0, t1, f) => fz.engine.crossingTime(t0, t1, f);
     session.current = { id: uid('trk_'), startedAt: Date.now(), points: firstPoint ? [firstPoint] : [] };
     resetRun();
   };
@@ -114,6 +119,7 @@ export default function TrackPage() {
 
   const saveLayout = async (layout: TrackLayout) => {
     setPicker(false);
+    if (fz.enabled && fz.access === 'needs-permission') void fz.requestPermission(); // iPhone: needs a tap
     await saveSession();
     update({ trackLayout: layout });
     armLayout(layout);
@@ -159,12 +165,13 @@ export default function TrackPage() {
     <div className="track">
       <div className="track-top">
         <h1 className="page-title grow">Track</h1>
+        <FusionBadge />
         <span className="status-pill"><span className={`dot ${fresh ? 'green' : 'red'} ${fresh ? '' : 'pulse'}`} />{fresh && gps.sample ? `±${Math.round(gps.sample.accuracy)} m` : 'No GPS'}</span>
       </div>
 
       <div className="track-grid">
         <section className="track-speed">
-          <Speedometer speedMs={fresh && gps.sample ? gps.sample.filteredSpeed : null} peakMs={peak} unit={u} stale={!fresh} />
+          <Speedometer speedMs={fresh && gps.sample ? (fz.state === 'fused' ? fz.engine.speedAt(Date.now()) ?? gps.sample.filteredSpeed : gps.sample.filteredSpeed) : null} peakMs={peak} unit={u} stale={!fresh} />
         </section>
 
         <section className="track-laps">

@@ -35,6 +35,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   novaRate: 1.1,
   novaPitch: 1.2,
   gMeterSource: 'gps',
+  sensorFusion: true,
   showGMeter: true,
   novaVolume: 1,
   novaSpeedAlerts: true,

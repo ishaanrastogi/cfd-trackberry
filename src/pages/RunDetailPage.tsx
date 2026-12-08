@@ -101,6 +101,15 @@ export default function RunDetailPage() {
         <Tile label="Accel avg / peak" value={`${r.avgAccelMs2 != null ? (r.avgAccelMs2 / 9.80665).toFixed(2) : '--'} / ${r.peakAccelMs2 != null ? (r.peakAccelMs2 / 9.80665).toFixed(2) : '--'}`} unit="g" />
       </div>
 
+      {r.fusion && (
+        <div className="tiny dim">
+          Timing sharpened with motion sensors
+          {r.fusion.startShiftS != null && <> · launch {r.fusion.startShiftS > 0 ? '+' : ''}{r.fusion.startShiftS.toFixed(2)} s</>}
+          {r.fusion.endShiftS != null && <> · finish {r.fusion.endShiftS > 0 ? '+' : ''}{r.fusion.endShiftS.toFixed(2)} s</>}
+          {r.fusion.gpsElapsedS != null && <> · GPS-only time {r.fusion.gpsElapsedS.toFixed(2)} s</>}
+        </div>
+      )}
+
       <div className="card">
         <div className="row-between"><div className="card-title" style={{ margin: 0 }}>Data quality</div><QualityChip grade={r.quality.grade} /></div>
         <dl className="kv" style={{ marginTop: 10 }}>

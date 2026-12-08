@@ -226,6 +226,8 @@ export interface RunResult {
   splits: { label: string; elapsedS: number; estimated: boolean }[];
   quality: RunQuality;
   failureReason?: string;
+  /** Set when motion sensors refined the GPS timing (launch onset / finish between fixes). */
+  fusion?: { startShiftS: number | null; endShiftS: number | null; gpsElapsedS: number | null };
 }
 
 export interface PerformanceRun {
@@ -285,6 +287,8 @@ export interface AppSettings {
   novaRate: number;
   novaPitch: number;
   gMeterSource: 'gps' | 'sensor';
+  /** GPS + motion sensor fusion for Track mode and launch timing. */
+  sensorFusion: boolean;
   showGMeter: boolean;
   novaVolume: number;
   novaSpeedAlerts: boolean;

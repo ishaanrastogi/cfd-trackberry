@@ -68,6 +68,8 @@ export class LapTimer {
   private prev: Fix | null = null;
   private dirStart: 1 | -1 | null = null;
   private dirFinish: 1 | -1 | null = null;
+  /** Optional: maps a crossing's distance fraction between two fixes to a time (sensor-fusion dead reckoning). */
+  timeRefiner: ((t0: number, t1: number, f: number) => number) | null = null;
   constructor(public gate: Gate, public minLapS = 15, public finish: Gate | null = null) {}
 
   get best(): Lap | null {
@@ -77,6 +79,11 @@ export class LapTimer {
   private cross(g: Gate, which: 'start' | 'finish', prev: Fix, cur: Fix) {
     const c = gateCrossing(g, prev, cur);
     if (!c) return null;
+    if (this.timeRefiner && cur.t > prev.t) {
+      const f = (c.t - prev.t) / (cur.t - prev.t);
+      const t = this.timeRefiner(prev.t, cur.t, f);
+      if (Number.isFinite(t) && t >= prev.t && t <= cur.t) c.t = t;
+    }
     const key = which === 'start' ? 'dirStart' : 'dirFinish';
     if (this[key] == null) this[key] = c.dir;
     else if (this[key] !== c.dir) return null; // crossing back the wrong way

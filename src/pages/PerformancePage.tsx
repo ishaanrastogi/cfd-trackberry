@@ -13,6 +13,9 @@ import { BUILT_IN_TESTS, FT, MILE, RunDetector, analyzeRun, manualSegmentSummary
 import { alertEvent } from '../services/alerts';
 import { novaLines, novaSay } from '../services/nova';
 import { uid } from '../utils/id';
+import { useFusion } from '../hooks/fusion';
+import { FusionBadge } from '../components/FusionBadge';
+import { refineRunWithSensors } from '../utils/fusionRun';
 import { fmtSpeed } from '../utils/format';
 import type { GpsSample, PerformanceRun, RunMode, TestDefinition } from '../types';
 
@@ -25,6 +28,7 @@ export default function PerformancePage() {
   const fresh = useSampleFresh();
   const { settings } = useSettings();
   const navigate = useNavigate();
+  const fz = useFusion();
   const customDefs = useLiveQuery(() => db.testDefinitions.toArray(), []) ?? [];
   const runs = useLiveQuery(() => db.runs.toArray(), []) ?? [];
   const tests = useMemo(() => [...BUILT_IN_TESTS, ...customDefs], [customDefs]);
@@ -64,6 +68,12 @@ export default function PerformancePage() {
         if (st.state !== 'running') setRunningSince(null);
         prevState.current = st.state;
       }
+      if (st.state === 'completed' && st.result && fz.enabled && st.result.startT != null) {
+        // Sensor fusion: sharpen launch onset and the finish between GPS fixes.
+        const imu = fz.engine.log.range(st.result.startT - 4000, p.t + 500);
+        st.result = refineRunWithSensors(st.result, det.samples, test, settings.launchThresholdKmh, imu, fz.engine.forward);
+        st.elapsedS = st.result.elapsedS ?? st.elapsedS;
+      }
       setStatus({ ...st });
       if (st.state === 'completed' && st.result) {
         alertEvent('finish', alertOpts);
@@ -99,6 +109,7 @@ export default function PerformancePage() {
 
   const arm = () => {
     gps.start();
+    if (fz.enabled && fz.access === 'needs-permission') void fz.requestPermission(); // iPhone: needs this tap
     detector.current = new RunDetector(test, analyzeOpts);
     prevState.current = '';
     setStatus(detector.current.status);
@@ -143,7 +154,7 @@ export default function PerformancePage() {
       <div className="two-col">
       <div className="card">
         <div className="row-between" style={{ marginBottom: 12 }}>
-          <div className="card-title" style={{ margin: 0 }}>{test.name}</div>
+          <div className="card-title" style={{ margin: 0 }}>{test.name} <FusionBadge /></div>
           <div style={{ width: 200 }}>
             <Segmented<RunMode> ariaLabel="Timing mode" value={mode} onChange={(m) => { if (!armed && !manualRunning) setMode(m); }}
               options={[{ value: 'auto', label: 'AUTO' }, { value: 'manual', label: 'MANUAL' }]} />
