@@ -27,7 +27,7 @@ export default function TrackSessionPage() {
   const times = session.laps.map((l) => l.timeS);
   const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : null;
   const top = session.points.reduce((m, p) => Math.max(m, p.speed), 0);
-  const exportCsv = () => downloadText(toCsv(session.laps.map((l) => ({ lap: l.n, time_s: l.timeS.toFixed(3), start: new Date(l.startT).toISOString(), end: new Date(l.endT).toISOString(), estimated: l.estimated }))), `dragy-track-${session.id}.csv`, 'text/csv');
+  const exportCsv = () => downloadText(toCsv(session.laps.map((l) => ({ lap: l.n, time_s: l.timeS.toFixed(3), start: new Date(l.startT).toISOString(), end: new Date(l.endT).toISOString(), estimated: l.estimated }))), `trackberry-track-${session.id}.csv`, 'text/csv');
 
   return (
     <div className="page">
@@ -47,7 +47,7 @@ export default function TrackSessionPage() {
       </div>
       <ShareLong
         renderKey={`${session.id}-${session.laps.length}-${u}`}
-        filename={`CFD-Dragy-track-${new Date(session.startedAt).toISOString().slice(0, 10)}.png`}
+        filename={`CFD-Trackberry-track-${new Date(session.startedAt).toISOString().slice(0, 10)}.png`}
         text={`Best lap ${fmtLapTime(session.bestLapS)} (${session.laps.length} laps)`}
         contents="the best lap on a map, your best and average lap, every lap time and the speed graph"
         build={(): LongImageSpec => {

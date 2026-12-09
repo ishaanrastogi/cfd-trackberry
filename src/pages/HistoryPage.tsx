@@ -40,7 +40,7 @@ export default function HistoryPage() {
   const exportRuns = (format: 'csv' | 'json') => {
     if (!fRuns.length) { toast('No runs to export'); return; }
     if (format === 'json') {
-      downloadText(JSON.stringify({ app: "CFD CREW Dragy", exportedAt: new Date().toISOString(), runs: fRuns }, null, 2), `dragy-runs-${Date.now()}.json`, 'application/json');
+      downloadText(JSON.stringify({ app: "CFD TRACKBERRY", exportedAt: new Date().toISOString(), runs: fRuns }, null, 2), `trackberry-runs-${Date.now()}.json`, 'application/json');
     } else {
       const rows = fRuns.map((r) => ({
         date: new Date(r.startedAt).toISOString(), test: r.testName, mode: r.mode, completed: r.result.completed,
@@ -51,13 +51,13 @@ export default function HistoryPage() {
         avg_accuracy_m: r.result.quality.avgAccuracy.toFixed(1), avg_interval_s: r.result.quality.avgIntervalS.toFixed(3), max_gap_s: r.result.quality.maxGapS.toFixed(3),
         samples: r.result.quality.sampleCount, issues: r.result.quality.issues.join(' | '), failure: r.result.failureReason ?? '',
       }));
-      downloadText(toCsv(rows), `dragy-runs-${Date.now()}.csv`, 'text/csv');
+      downloadText(toCsv(rows), `trackberry-runs-${Date.now()}.csv`, 'text/csv');
     }
   };
   const exportTrips = (format: 'csv' | 'json') => {
     if (!fTrips.length) { toast('No trips to export'); return; }
-    if (format === 'json') downloadText(JSON.stringify({ app: "CFD CREW Dragy", trips: fTrips }, null, 2), `dragy-trips-${Date.now()}.json`, 'application/json');
-    else downloadText(toCsv(fTrips.map((t) => ({ name: t.name, started: new Date(t.startedAt).toISOString(), ended: new Date(t.endedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1), samples: t.sampleCount, gaps: t.gapCount }))), `dragy-trips-${Date.now()}.csv`, 'text/csv');
+    if (format === 'json') downloadText(JSON.stringify({ app: "CFD TRACKBERRY", trips: fTrips }, null, 2), `trackberry-trips-${Date.now()}.json`, 'application/json');
+    else downloadText(toCsv(fTrips.map((t) => ({ name: t.name, started: new Date(t.startedAt).toISOString(), ended: new Date(t.endedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1), samples: t.sampleCount, gaps: t.gapCount }))), `trackberry-trips-${Date.now()}.csv`, 'text/csv');
   };
 
   return (

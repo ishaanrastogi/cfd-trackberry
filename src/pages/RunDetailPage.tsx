@@ -65,7 +65,7 @@ export default function RunDetailPage() {
   const t0 = r.startT ?? samples[0]?.t ?? run.startedAt;
   const chartSamples = samples.map((s) => ({ t: s.t, speed: s.speed }));
   const fmtKmh = (k: number | null) => (k == null ? '--' : `${speedFromKmh(k, u).toFixed(1)}`);
-  const filename = `CFD-Dragy-${run.testName.replace(/[^\w]+/g, '_')}-${new Date(run.startedAt).toISOString().slice(0, 10)}.png`;
+  const filename = `CFD-Trackberry-${run.testName.replace(/[^\w]+/g, '_')}-${new Date(run.startedAt).toISOString().slice(0, 10)}.png`;
 
   const doShare = async (mode: 'share' | 'save') => {
     if (!cardRef.current) return;
@@ -73,7 +73,7 @@ export default function RunDetailPage() {
     try {
       const blob = pngRef.current ?? await nodeToPng(cardRef.current);
       if (mode === 'save') { savePng(blob, filename); toast('Image saved'); }
-      else { const res = await sharePng(blob, filename, "CFD CREW Dragy", `${run.testName}: ${r.elapsedS?.toFixed(2)} s`); if (res === 'downloaded') toast('Sharing not supported — image downloaded'); }
+      else { const res = await sharePng(blob, filename, "CFD TRACKBERRY", `${run.testName}: ${r.elapsedS?.toFixed(2)} s`); if (res === 'downloaded') toast('Sharing not supported — image downloaded'); }
     } catch (e) {
       toast(`Export failed: ${(e as Error).message}`);
     } finally { setBusy(false); }
@@ -174,8 +174,8 @@ export default function RunDetailPage() {
       />
 
       <div className="row">
-        <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `dragy-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
-        <button className="btn grow" onClick={() => downloadText(JSON.stringify({ app: "CFD CREW Dragy", run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2), `dragy-run-${run.id}.json`, 'application/json')}><IconDownload /> JSON</button>
+        <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `trackberry-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
+        <button className="btn grow" onClick={() => downloadText(JSON.stringify({ app: "CFD TRACKBERRY", run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2), `trackberry-run-${run.id}.json`, 'application/json')}><IconDownload /> JSON</button>
         <Link className="btn grow" to={`/history/compare?ids=${run.id}${pb && pb.id !== run.id ? ',' + pb.id : ''}`}>Compare</Link>
       </div>
       <div className="card">

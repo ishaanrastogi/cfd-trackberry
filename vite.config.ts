@@ -23,9 +23,9 @@ export default defineConfig(({ mode }) => {
         includeAssets: ['favicon.ico', 'logo.webp', 'icons/apple-touch-icon.png'],
         manifest: {
           id: base,
-          name: "CFD CREW Dragy",
-          short_name: 'Dragy',
-          description: "CFD CREW Dragy - Know Your Car. Measure Its Performance. GPS speed, live drive tracking, traffic, track lap timing and acceleration testing.",
+          name: "CFD TRACKBERRY",
+          short_name: 'TRACKBERRY',
+          description: "CFD TRACKBERRY - Know Your Car. Measure Its Performance. GPS speed, live drive tracking, traffic, track lap timing and acceleration testing.",
           lang: 'en',
           start_url: base,
           scope: base,
@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           skipWaiting: true,
           clientsClaim: true,
-          globPatterns: ['**/*.{js,mjs,css,html,svg,png,webp,ico,webmanifest,woff2}'],
+          globPatterns: ['**/*.{js,mjs,css,html,svg,png,webp,ico,webmanifest,woff2,mp4}'],
           // MapLibre is a large bundle; allow it into the precache so the app shell works offline.
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallback: 'index.html',

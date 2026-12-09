@@ -39,7 +39,7 @@ export function ShareLong({ build, renderKey, filename, text, contents }: { buil
   const share = async () => {
     const b = blob.current;
     if (!b) { toast('Image is still being made, try again in a moment'); return; }
-    const res = await sharePng(b, filename, 'CFD CREW Dragy', text);
+    const res = await sharePng(b, filename, 'CFD TRACKBERRY', text);
     if (res === 'downloaded') toast('Sharing is not supported here, so the image was downloaded');
   };
   const save = () => { if (blob.current) { savePng(blob.current, filename); toast('Image saved'); } };

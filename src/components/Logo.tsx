@@ -1,4 +1,4 @@
-export const APP_NAME = 'CFD CREW Dragy';
+export const APP_NAME = 'CFD TRACKBERRY';
 export const APP_TAGLINE = 'Know Your Car. Measure Its Performance.';
 const LOGO_SRC = `${import.meta.env.BASE_URL}logo.webp`;
 
@@ -10,7 +10,7 @@ export function LogoMark({ size = 32 }: { size?: number }) {
 export function Wordmark() {
   return (
     <div style={{ minWidth: 0 }}>
-      <div className="brand-name">CFD CREW <span>Dragy</span></div>
+      <div className="brand-name">CFD <span>TRACKBERRY</span></div>
     </div>
   );
 }

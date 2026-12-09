@@ -37,8 +37,8 @@ export default function TripDetailPage() {
   const exportCsv = () => downloadText(toCsv(samples.map((s) => ({
     time_iso: new Date(s.t).toISOString(), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource,
     filtered_speed_ms: s.filteredSpeed.toFixed(3), heading_deg: s.heading ?? '', cum_distance_m: s.cumDistance.toFixed(1), segment: s.segment, after_gap: s.afterGap,
-  }))), `dragy-trip-${trip.id}.csv`, 'text/csv');
-  const exportJson = () => downloadText(JSON.stringify({ app: "CFD CREW Dragy", trip, samples: samples.map(({ seq: _s, ...r }) => r) }, null, 2), `dragy-trip-${trip.id}.json`, 'application/json');
+  }))), `trackberry-trip-${trip.id}.csv`, 'text/csv');
+  const exportJson = () => downloadText(JSON.stringify({ app: "CFD TRACKBERRY", trip, samples: samples.map(({ seq: _s, ...r }) => r) }, null, 2), `trackberry-trip-${trip.id}.json`, 'application/json');
 
   return (
     <div className="page">
@@ -59,7 +59,7 @@ export default function TripDetailPage() {
       </div>
       <ShareLong
         renderKey={`${trip.id}-${trip.name}-${samples.length}-${u}-${settings.distanceUnit}`}
-        filename={`CFD-Dragy-trip-${new Date(trip.startedAt).toISOString().slice(0, 10)}.png`}
+        filename={`CFD-Trackberry-trip-${new Date(trip.startedAt).toISOString().slice(0, 10)}.png`}
         text={`${trip.name}: ${distanceFromM(trip.distanceM, settings.distanceUnit).toFixed(1)} ${distanceLabel(settings.distanceUnit)}, top ${Math.round(speedFromMs(trip.maxSpeed, u))} ${speedLabel(u)}`}
         contents="the route on a map, distance, time, average and top speed, and the speed graph"
         build={() => {

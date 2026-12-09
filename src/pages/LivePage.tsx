@@ -248,7 +248,7 @@ export default function LivePage() {
           <div className="col" style={{ gap: 12 }}>
             <Banner kind="danger"><strong>{SAFETY_TEXT}</strong></Banner>
             <Banner kind="warn">Performance testing is only permitted on closed, legal test tracks. Do not speed or drive dangerously on public roads.</Banner>
-            <p className="small muted">CFD CREW Dragy uses your phone&apos;s GPS. Accuracy and update rate depend on your device, sky view and browser. Recording may stop if the screen locks or the browser goes to the background.</p>
+            <p className="small muted">CFD TRACKBERRY uses your phone&apos;s GPS. Accuracy and update rate depend on your device, sky view and browser. Recording may stop if the screen locks or the browser goes to the background.</p>
             <button className="btn btn-primary btn-block" onClick={() => update({ safetyAcknowledged: true })}>I understand</button>
           </div>
         </Modal>
@@ -348,7 +348,7 @@ function GpsGate() {
   if (gps.status === 'unsupported') return <Banner kind="danger">This browser does not support GPS location. On iPhone use Safari; on Android use Chrome.</Banner>;
   if (gps.status === 'denied') return (
     <Banner kind="danger">
-      <strong>Location is blocked.</strong> CFD CREW Dragy needs your location to measure speed.
+      <strong>Location is blocked.</strong> CFD TRACKBERRY needs your location to measure speed.
       <LocationHelp />
       <div style={{ marginTop: 8 }}><button className="btn btn-sm" onClick={() => window.location.reload()}>Reload</button></div>
     </Banner>

@@ -200,7 +200,7 @@ export default function TrackPage() {
                 </div>
               ))}
               <button className="btn btn-sm" onClick={endSession}>End session &amp; save</button>
-              <button className="btn btn-sm btn-ghost" onClick={() => downloadText(toCsv(laps.map((l) => ({ lap: l.n, time_s: l.timeS.toFixed(3), start: new Date(l.startT).toISOString(), end: new Date(l.endT).toISOString(), estimated: l.estimated }))), `dragy-laps-${Date.now()}.csv`, 'text/csv')}>Export laps CSV</button>
+              <button className="btn btn-sm btn-ghost" onClick={() => downloadText(toCsv(laps.map((l) => ({ lap: l.n, time_s: l.timeS.toFixed(3), start: new Date(l.startT).toISOString(), end: new Date(l.endT).toISOString(), estimated: l.estimated }))), `trackberry-laps-${Date.now()}.csv`, 'text/csv')}>Export laps CSV</button>
             </div>
           )}
         </section>

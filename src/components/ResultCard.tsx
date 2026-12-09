@@ -13,7 +13,7 @@ export const ResultCard = forwardRef<HTMLDivElement, Props>(function ResultCard(
   return (
     <div ref={ref} className="result-card">
       <div className="rc-top">
-        <div className="row"><LogoMark size={40} /><div className="rc-brand">CFD CREW <span>DRAGY</span></div></div>
+        <div className="row"><LogoMark size={40} /><div className="rc-brand">CFD <span>TRACKBERRY</span></div></div>
         {isPb && <span className="pb-badge">PERSONAL BEST</span>}
       </div>
       <div className="rc-test">{run.testName}</div>

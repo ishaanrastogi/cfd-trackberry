@@ -33,14 +33,14 @@ const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'));
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(error: Error) { console.error('Dragy error', error); }
+  componentDidCatch(error: Error) { console.error('TRACKBERRY error', error); }
   render() {
     if (!this.state.error) return this.props.children;
     return (
       <div className="page" style={{ paddingTop: 40 }}>
         <div className="card empty">
           <h3>Something went wrong</h3>
-          <p>CFD CREW Dragy hit an unexpected error. Your saved data is safe on this device.</p>
+          <p>CFD TRACKBERRY hit an unexpected error. Your saved data is safe on this device.</p>
           <pre className="tiny dim" style={{ whiteSpace: 'pre-wrap', maxWidth: '100%' }}>{this.state.error.message}</pre>
           <button className="btn btn-primary" onClick={() => { this.setState({ error: null }); window.location.hash = '#/live'; }}>Back to Live</button>
         </div>

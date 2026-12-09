@@ -1,4 +1,4 @@
-// Core domain types for CFD CREW Dragy.
+// Core domain types for CFD TRACKBERRY.
 
 export type SpeedUnit = 'kmh' | 'mph';
 export type DistanceUnit = 'km' | 'mi';

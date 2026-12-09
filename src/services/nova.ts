@@ -1,5 +1,5 @@
 /**
- * Nova — voice co-pilot for CFD CREW Dragy.
+ * Nova — voice co-pilot for CFD TRACKBERRY.
  *
  * Ported from the Nova AI assistant (Python: Kokoro TTS / macOS `say`, persona "witty, warm,
  * deeply loyal, calls the user sir"). A static GitHub Pages app cannot run Python, Kokoro or a

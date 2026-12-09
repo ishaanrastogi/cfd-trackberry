@@ -41,7 +41,7 @@ export default function SettingsPage() {
 
   const doBackup = async () => {
     const b = await createBackup();
-    downloadText(JSON.stringify(b), `cfd-crew-dragy-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    downloadText(JSON.stringify(b), `cfd-trackberry-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
     toast('Backup downloaded');
   };
   const doRestore = async (f: File) => {
@@ -57,8 +57,8 @@ export default function SettingsPage() {
   };
   const exportAllCsv = async () => {
     const [trips, runs] = await Promise.all([db.trips.toArray(), db.runs.toArray()]);
-    downloadText(toCsv(trips.filter((t) => t.notes !== '__draft__').map((t) => ({ id: t.id, name: t.name, started: new Date(t.startedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1) }))), 'dragy-trips.csv', 'text/csv');
-    downloadText(toCsv(runs.map((r) => ({ id: r.id, test: r.testName, date: new Date(r.startedAt).toISOString(), completed: r.result.completed, elapsed_s: r.result.elapsedS ?? '', trap_kmh: r.result.trapSpeedKmh ?? '', quality: r.result.quality.grade }))), 'dragy-runs.csv', 'text/csv');
+    downloadText(toCsv(trips.filter((t) => t.notes !== '__draft__').map((t) => ({ id: t.id, name: t.name, started: new Date(t.startedAt).toISOString(), duration_s: t.durationS.toFixed(0), distance_km: (t.distanceM / 1000).toFixed(3), avg_kmh: (t.avgSpeed * 3.6).toFixed(1), max_kmh: (t.maxSpeed * 3.6).toFixed(1) }))), 'trackberry-trips.csv', 'text/csv');
+    downloadText(toCsv(runs.map((r) => ({ id: r.id, test: r.testName, date: new Date(r.startedAt).toISOString(), completed: r.result.completed, elapsed_s: r.result.elapsedS ?? '', trap_kmh: r.result.trapSpeedKmh ?? '', quality: r.result.quality.grade }))), 'trackberry-runs.csv', 'text/csv');
     toast('CSV files downloaded');
   };
 
@@ -159,7 +159,7 @@ export default function SettingsPage() {
       <div className="card">
         <div className="card-title">Install app</div>
         {install.installed ? <p className="small muted">Installed — running as an app.</p>
-          : install.canPrompt ? <button className="btn btn-primary btn-block" onClick={() => void install.prompt()}>Install CFD CREW Dragy</button>
+          : install.canPrompt ? <button className="btn btn-primary btn-block" onClick={() => void install.prompt()}>Install CFD TRACKBERRY</button>
           : install.isIos ? <p className="small muted">On iPhone/iPad: open in Safari, tap Share, then “Add to Home Screen”.</p>
           : <p className="small muted">Use your browser menu’s “Install app” / “Add to Home screen”. After installation the interface loads offline.</p>}
       </div>
@@ -215,7 +215,7 @@ export default function SettingsPage() {
 
       {confirmDelete && (
         <Modal title="Delete all data?" onClose={() => setConfirmDelete(false)}>
-          <p className="small muted">This permanently deletes every trip, performance run and setting stored by CFD CREW Dragy in this browser. This cannot be undone.</p>
+          <p className="small muted">This permanently deletes every trip, performance run and setting stored by CFD TRACKBERRY in this browser. This cannot be undone.</p>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn grow" onClick={() => setConfirmDelete(false)}>Cancel</button>
             <button className="btn btn-danger grow" onClick={async () => { await deleteAllData(); setConfirmDelete(false); toast('All data deleted'); }}>Delete everything</button>

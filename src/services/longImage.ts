@@ -302,11 +302,11 @@ export async function renderLongImage(spec: LongImageSpec): Promise<Blob> {
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = C.text;
   ctx.font = font(900, 40);
-  ctx.fillText('CFD CREW', bx, 108);
-  const cw = ctx.measureText('CFD CREW ').width;
+  ctx.fillText('CFD', bx, 108);
+  const cw = ctx.measureText('CFD ').width;
   ctx.fillStyle = C.muted;
   ctx.font = font(500, 40);
-  ctx.fillText('Dragy', bx + cw, 108);
+  ctx.fillText('TRACKBERRY', bx + cw, 108);
   ctx.fillStyle = C.dim;
   ctx.font = font(800, 22);
   ctx.fillText(spec.kind.toUpperCase().split('').join(' '), bx, 146);
@@ -409,7 +409,7 @@ export async function renderLongImage(spec: LongImageSpec): Promise<Blob> {
   ctx.beginPath(); ctx.moveTo(PAD, y + 10); ctx.lineTo(W - PAD, y + 10); ctx.stroke();
   ctx.fillStyle = C.silver;
   ctx.font = font(800, 28);
-  ctx.fillText('Recorded with CFD CREW Dragy', PAD, y + 70);
+  ctx.fillText('Recorded with CFD TRACKBERRY', PAD, y + 70);
   ctx.fillStyle = C.dim;
   ctx.font = font(500, 22);
   ctx.fillText(fit(ctx, spec.footnote ?? 'Phone GPS data. Times and speeds are approximate.', INNER), PAD, y + 110);

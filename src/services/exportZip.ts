@@ -94,7 +94,7 @@ function tripFiles(trip: Trip, samples: TripSample[]): Files {
   ];
   return {
     'gps-points.csv': strToU8(toCsv(points)),
-    'trip.json': strToU8(JSON.stringify({ app: 'CFD CREW Dragy', type: 'trip', trip, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2)),
+    'trip.json': strToU8(JSON.stringify({ app: 'CFD TRACKBERRY', type: 'trip', trip, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2)),
     'trip.xlsx': makeXlsx([{ name: 'Summary', rows: kv(summary) }, { name: 'GPS points', rows: table(points) }]),
   };
 }
@@ -113,7 +113,7 @@ function trackFiles(s: TrackSession): Files {
   return {
     'laps.csv': strToU8(toCsv(laps)),
     'gps-points.csv': strToU8(toCsv(points)),
-    'session.json': strToU8(JSON.stringify({ app: 'CFD CREW Dragy', type: 'track-session', session: s }, null, 2)),
+    'session.json': strToU8(JSON.stringify({ app: 'CFD TRACKBERRY', type: 'track-session', session: s }, null, 2)),
     'session.xlsx': makeXlsx([{ name: 'Summary', rows: kv(summary) }, { name: 'Laps', rows: table(laps) }, { name: 'GPS points', rows: table(points) }]),
   };
 }
@@ -132,12 +132,12 @@ function runFiles(run: PerformanceRun, samples: RunSample[]): Files {
   return {
     'gps-samples.csv': strToU8(toCsv(pts)),
     ...(splits.length ? { 'splits.csv': strToU8(toCsv(splits)) } : {}),
-    'run.json': strToU8(JSON.stringify({ app: 'CFD CREW Dragy', type: 'run', run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2)),
+    'run.json': strToU8(JSON.stringify({ app: 'CFD TRACKBERRY', type: 'run', run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2)),
     'run.xlsx': makeXlsx([{ name: 'Summary', rows: kv(summary) }, { name: 'Splits', rows: table(splits) }, { name: 'GPS samples', rows: table(pts) }]),
   };
 }
 
-const README = (what: string) => strToU8(`CFD CREW Dragy data export
+const README = (what: string) => strToU8(`CFD TRACKBERRY data export
 Made on ${new Date().toLocaleString()}
 
 ${what}
@@ -163,18 +163,18 @@ export async function exportOne(item: ExportItem): Promise<{ blob: Blob; filenam
   if (item.kind === 'trip') {
     const trip = await db.trips.get(item.id);
     if (!trip) throw new Error('Trip not found');
-    const name = `CFD-Dragy-trip_${tripFolder(trip)}`;
+    const name = `CFD-Trackberry-trip_${tripFolder(trip)}`;
     return { blob: zipBlob({ [`${name}/README.txt`]: README('One trip.'), ...nest(name, tripFiles(trip, await getTripSamples(trip.id))) }), filename: `${name}.zip` };
   }
   if (item.kind === 'track') {
     const s = await db.trackSessions.get(item.id);
     if (!s) throw new Error('Session not found');
-    const name = `CFD-Dragy-track_${stamp(s.startedAt)}`;
+    const name = `CFD-Trackberry-track_${stamp(s.startedAt)}`;
     return { blob: zipBlob({ [`${name}/README.txt`]: README('One track session.'), ...nest(name, trackFiles(s)) }), filename: `${name}.zip` };
   }
   const run = await db.runs.get(item.id);
   if (!run) throw new Error('Run not found');
-  const name = `CFD-Dragy-run_${stamp(run.startedAt)}_${safe(run.testName)}`;
+  const name = `CFD-Trackberry-run_${stamp(run.startedAt)}_${safe(run.testName)}`;
   return { blob: zipBlob({ [`${name}/README.txt`]: README('One performance run.'), ...nest(name, runFiles(run, await getRunSamples(run.id))) }), filename: `${name}.zip` };
 }
 
@@ -182,7 +182,7 @@ export async function exportOne(item: ExportItem): Promise<{ blob: Blob; filenam
 export async function exportAll(onProgress?: (done: number, total: number) => void): Promise<{ blob: Blob; filename: string; counts: { trips: number; track: number; runs: number } }> {
   const [trips, sessions, runs] = await Promise.all([db.trips.orderBy('startedAt').toArray(), db.trackSessions.orderBy('startedAt').toArray(), db.runs.orderBy('startedAt').toArray()]);
   const realTrips = trips.filter((t) => t.notes !== '__draft__');
-  const root = `CFD-Dragy-export_${stamp(Date.now())}`;
+  const root = `CFD-Trackberry-export_${stamp(Date.now())}`;
   const files: Files = {};
   const total = realTrips.length + sessions.length + runs.length;
   let done = 0;
@@ -211,7 +211,7 @@ export function canShareFile(blob: Blob, filename: string): boolean {
 
 export async function shareFile(blob: Blob, filename: string): Promise<boolean> {
   try {
-    await navigator.share({ files: [new File([blob], filename, { type: blob.type })], title: 'CFD CREW Dragy data' });
+    await navigator.share({ files: [new File([blob], filename, { type: blob.type })], title: 'CFD TRACKBERRY data' });
     return true;
   } catch (e) {
     return (e as Error).name === 'AbortError';
