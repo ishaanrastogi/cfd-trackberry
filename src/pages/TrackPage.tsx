@@ -85,7 +85,7 @@ export default function TrackPage() {
       lapStartWall.current = Date.now() - (s.t - ev.t);
       setLapStart(ev.t);
       alertEvent('start', { sound: settings.soundAlerts, vibration: settings.vibrationAlerts });
-      novaSay('Lap one. Go!', 'alert');
+      novaSay('Lap one. Clock is running.', 'alert');
     } else {
       lapStartWall.current = Date.now() - (s.t - ev.lap.endT);
       setLapStart(ev.lap.endT);

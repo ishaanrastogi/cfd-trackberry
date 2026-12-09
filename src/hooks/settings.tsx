@@ -30,10 +30,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   activeVehicleId: null,
   liveLayout: 'map',
   novaEnabled: true,
-  novaAddress: 'sir',
+  novaAddress: '',
+  novaPersona: 'engineer',
   novaVoiceURI: '',
-  novaRate: 1.1,
-  novaPitch: 1.2,
+  novaRate: 1.05,
+  novaPitch: 1.0,
   gMeterSource: 'gps',
   sensorFusion: true,
   showGMeter: true,
@@ -51,7 +52,14 @@ function normalise(s: AppSettings): AppSettings {
   const theme = (['system', 'light', 'dark'] as string[]).includes(s.theme) ? s.theme : 'dark';
   // v2: the old 25 m default rejected most iPhone fixes indoors / in cities; 50 m is the new default.
   const accuracyThresholdM = s.accuracyThresholdM === 25 ? 50 : s.accuracyThresholdM;
-  return { ...s, theme, accuracyThresholdM, activeVehicleId: null };
+  // v3: Nova became a calm race engineer: drop the old "sir" address and the bright pitch, once.
+  const nova = s.novaPersona === 'engineer' ? {} : {
+    novaPersona: 'engineer' as const,
+    novaAddress: s.novaAddress === 'sir' ? '' : s.novaAddress,
+    novaPitch: s.novaPitch === 1.2 ? 1.0 : s.novaPitch,
+    novaRate: s.novaRate === 1.1 ? 1.05 : s.novaRate,
+  };
+  return { ...s, ...nova, theme, accuracyThresholdM, activeVehicleId: null };
 }
 
 const media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;

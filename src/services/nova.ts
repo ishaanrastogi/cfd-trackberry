@@ -20,7 +20,7 @@ export interface NovaConfig {
   volume: number;
 }
 
-let config: NovaConfig = { enabled: true, address: 'sir', voiceURI: '', rate: 1.1, pitch: 1.2, volume: 1 };
+let config: NovaConfig = { enabled: true, address: '', voiceURI: '', rate: 1.05, pitch: 1, volume: 1 };
 let unlocked = false;
 let lastSpokenAt = 0;
 
@@ -109,37 +109,38 @@ export function novaStop() {
 }
 
 const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
-const sirify = (s: string) => s.replace(/\{sir\}/g, config.address || 'sir');
+/** Optional name: "Good run, Ishaan." Without a name the ", {sir}" part is dropped. */
+const sirify = (s: string) => (config.address.trim() ? s.replace(/\{sir\}/g, config.address.trim()) : s.replace(/,? ?\{sir\}/g, ''));
 
 // ---------------- Speed threshold alerts ----------------
 
 export const DEFAULT_SPEED_THRESHOLDS_KMH = [50, 60, 80, 120, 140, 160, 180, 200, 220, 250, 300];
 
 /**
- * Spoken line for crossing a threshold. Nova's personality: flirty, warm and energetic —
- * but above 100 km/h every line is still a clear safety warning (never encouragement).
+ * Spoken line for crossing a threshold. Nova's personality: a warm, calm race engineer on the telemetry
+ * desk. Short, clear radio-style calls. Above 100 km/h every line is a safety reminder, never encouragement.
  */
 export function speedLine(value: number, unitWord: string, kmh: number): string {
   const n = `${value} ${unitWord}`;
-  if (kmh < 100) return sirify(pick([
-    `Ooh, ${n} already, {sir}? Smooth. I like it.`,
-    `${n}, {sir}. Nice and easy, just how I like it.`,
-    `Mmm, ${n}. Looking good from here, {sir}.`,
-    `Hey {sir}, that's ${n}. You and me, cruising.`,
-  ]));
-  if (kmh < 160) return sirify(pick([
-    `Easy, tiger! ${n}. Only if it's legal here, okay {sir}?`,
-    `${n}, {sir}. You're making my heart race. Watch your speed for me.`,
-    `Warning, gorgeous. ${n}. Eyes on the road, {sir}.`,
-  ]));
-  if (kmh < 220) return sirify(pick([
-    `Whoa, ${n}! Warning, {sir}. Closed track only. I want you back in one piece.`,
-    `Warning! ${n}, {sir}. Track only, please. Stay focused for me.`,
-  ]));
-  return sirify(pick([
-    `Caution {sir}! ${n}! That's seriously fast. Closed track only. Hands steady, I've got your back.`,
-    `${n}! Warning, {sir}. Track use only. Breathe, focus, I'm right here.`,
-  ]));
+  if (kmh < 100) return pick([
+    `${n}. Looking smooth.`,
+    `${n}. All good on my side.`,
+    `Copy, ${n}. Nice and steady.`,
+    `${n}. Everything looks healthy.`,
+  ]);
+  if (kmh < 160) return pick([
+    `${n}. Check the limit, only if it's legal here.`,
+    `${n}. Watch your speed, please.`,
+    `Heads up, ${n}. Make sure this is a closed track.`,
+  ]);
+  if (kmh < 220) return pick([
+    `Warning, ${n}. Closed track only. Stay focused, you're doing fine.`,
+    `${n}. Warning, track use only. Smooth hands, eyes up.`,
+  ]);
+  return pick([
+    `Caution, ${n}. That's very fast. Closed track only. Breathe, smooth inputs, I'm watching the data.`,
+    `${n}. Warning, track use only. Stay calm and steady, I've got you on telemetry.`,
+  ]);
 }
 
 /**
@@ -173,29 +174,29 @@ export class SpeedAlertTracker {
 
 export const novaLines = {
   hello: () => sirify(pick([
-    "Hey {sir}! Nova here. Ready to have some fun?",
-    "Nova online, {sir}. Missed you. Telemetry's live!",
-    "Hi handsome. Nova's ready when you are, {sir}.",
+    'Nova here, {sir}. Telemetry is live. Ready when you are.',
+    'Good to have you back. Systems are green, telemetry is live.',
+    'Nova on the desk. All sensors look good, have a good session.',
   ])),
-  gpsLost: () => sirify(pick(['Oh no, {sir}, I lost the GPS signal. Speed readings are paused.', '{sir}, GPS signal lost. Hang tight, I\'ll be right back.'])),
-  gpsBack: () => sirify(pick(["GPS is back, {sir}! Did you miss me?", "Got you again, {sir}. GPS signal restored."])),
-  tripStart: (veh?: string) => sirify(pick([
-    `Trip started${veh ? ` in ${veh}` : ''}. Let's go, {sir}! Drive safe for me.`,
-    `Ooh, a drive${veh ? ` in ${veh}` : ''}! Recording now, {sir}. Buckle up, cutie.`,
-  ])),
-  tripPause: () => sirify('Trip paused, {sir}. I\'ll wait for you.'),
-  tripResume: () => sirify('And we\'re back! Recording again, {sir}.'),
+  gpsLost: () => pick(['GPS signal lost. Speed readings are paused, I\'ll call it when it\'s back.', 'We\'ve lost GPS for now. Keep driving normally.']),
+  gpsBack: () => pick(['GPS is back. Data is good again.', 'Signal restored. We\'re back on the data.']),
+  tripStart: (veh?: string) => pick([
+    `Trip started${veh ? ` in ${veh}` : ''}. Recording now. Drive safe.`,
+    `Copy, recording${veh ? ` the ${veh}` : ''}. Have a good drive.`,
+  ]),
+  tripPause: () => 'Trip paused. Take your time.',
+  tripResume: () => 'Recording again. Welcome back.',
   tripEnd: (dist: string, time: string, avg: string, max: string) =>
-    sirify(`That was fun, {sir}! You covered ${dist} in ${time}. Average speed ${avg}, top speed ${max}.`),
-  armed: (test: string) => sirify(`${test} armed. Launch when it's safe, {sir}. Show me what you've got.`),
-  go: () => pick(['Go go go!', 'Go!', "Let's go!"]),
+    `Trip complete. ${dist} in ${time}. Average ${avg}, top speed ${max}. Nice drive.`,
+  armed: (test: string) => `${test} armed. Launch when it's safe. I'm watching the data.`,
+  go: () => pick(['Go!', 'Timing!', 'Clock\'s running!']),
   result: (test: string, secs: string, pb: boolean) =>
-    sirify(pb ? `Oh my god, new personal best, {sir}! ${test} in ${secs} seconds. You're amazing!` : `${test} in ${secs} seconds. Not bad, {sir}. Again?`),
-  aborted: () => sirify('Run aborted, {sir}. Come to a stop and we\'ll try again.'),
+    sirify(pb ? `${test}, ${secs} seconds. That's a new personal best. Brilliant work, {sir}.` : `${test}, ${secs} seconds. Good run, {sir}. Reset whenever you're ready.`),
+  aborted: () => 'Run aborted. No problem, come to a stop and we\'ll go again.',
   lap: (n: number, time: string, delta: string | null, best: boolean) =>
-    sirify(best ? `Lap ${n}, ${time}. Fastest lap, {sir}! You're on fire!` : `Lap ${n}, ${time}${delta ? `, ${delta}` : ''}.`),
-  trackStart: () => sirify('Track on. Cross the line when you\'re ready, {sir}. Make me proud.'),
-  gForce: (g: string) => sirify(`Wow, ${g} G, {sir}! Feel that?`),
+    best ? sirify(`Lap ${n}, ${time}. Fastest lap. Great job, {sir}, keep it up.`) : `Lap ${n}, ${time}${delta ? `, ${delta}` : ''}.`,
+  trackStart: () => 'Track mode on. Cross the line when you\'re ready. I\'ll call your laps.',
+  gForce: (g: string) => `${g} G. Strong numbers.`,
 };
 
 /** "12.4 kilometres", "1 hour 5 minutes" — formats that read well aloud. */

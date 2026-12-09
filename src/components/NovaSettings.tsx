@@ -29,7 +29,7 @@ export function NovaSettings() {
     <div className="card">
       <div className="row-between"><div className="card-title" style={{ margin: 0 }}>Nova voice co-pilot</div><span className="chip red">NOVA</span></div>
       {!novaSupported() && <div style={{ marginTop: 10 }}><Banner kind="warn">This browser has no speech synthesis, so Nova cannot speak here.</Banner></div>}
-      <p className="tiny dim" style={{ margin: '8px 0 4px', lineHeight: 1.5 }}>Nova is your flirty, warm and energetic co-pilot. She speaks alerts so you never need to look at the phone: speed thresholds, GPS loss, trip start/end summaries and performance call-outs. Uses your device's built-in voices and works offline.</p>
+      <p className="tiny dim" style={{ margin: '8px 0 4px', lineHeight: 1.5 }}>Nova is your race engineer on the telemetry desk: warm, calm and clear. She speaks alerts so you never need to look at the phone: speed thresholds, GPS loss, trip start/end summaries and performance call-outs. Uses your device's built-in voices and works offline.</p>
       {row('Nova voice', 'Master switch for all spoken alerts.', s.novaEnabled, 'novaEnabled')}
       {row('Speed alerts', 'Speak when you cross each threshold below (re-arms after slowing 5 km/h below it).', s.novaSpeedAlerts, 'novaSpeedAlerts')}
       <div style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
@@ -50,7 +50,7 @@ export function NovaSettings() {
       {row('Trip announcements', 'Trip start, pause, and an end-of-trip summary (distance, time, average and top speed).', s.novaTripAnnouncements, 'novaTripAnnouncements')}
       {row('Performance call-outs', 'Armed, Go, result and personal-best announcements.', s.novaPerfCallouts, 'novaPerfCallouts')}
       <div className="form-grid" style={{ marginTop: 12 }}>
-        <div className="field"><label>Address me as</label><input className="input" value={s.novaAddress} onChange={(e) => update({ novaAddress: e.target.value })} placeholder="sir" /></div>
+        <div className="field"><label>Your name (optional)</label><input className="input" value={s.novaAddress} onChange={(e) => update({ novaAddress: e.target.value })} placeholder="e.g. Ishaan" /></div>
         <div className="field"><label>Voice</label>
           <select className="select" value={s.novaVoiceURI} onChange={(e) => update({ novaVoiceURI: e.target.value })}>
             <option value="">Auto (warm, energetic female voice)</option>

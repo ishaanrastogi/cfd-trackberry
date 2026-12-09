@@ -289,6 +289,8 @@ export interface AppSettings {
   gMeterSource: 'gps' | 'sensor';
   /** GPS + motion sensor fusion for Track mode and launch timing. */
   sensorFusion: boolean;
+  /** One-time migration marker for Nova's race-engineer voice defaults. */
+  novaPersona?: 'engineer';
   showGMeter: boolean;
   novaVolume: number;
   novaSpeedAlerts: boolean;
