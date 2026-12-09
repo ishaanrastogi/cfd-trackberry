@@ -5,6 +5,7 @@ import { GpsStatusPill } from './GpsStatus';
 import { useOnline } from '../hooks/misc';
 import { ToastHost } from './ui';
 import { UpdatePrompt } from './UpdatePrompt';
+import { MoveNotice } from './MoveNotice';
 
 const NAV = [
   { to: '/live', label: 'Live', Icon: IconLive },
@@ -29,6 +30,7 @@ export function Layout() {
       {!online && (
         <div className="offline-pill"><span className="chip amber"><IconWifiOff width={12} height={12} /> Offline · maps and traffic need internet</span></div>
       )}
+      <MoveNotice />
       <main className={`app-main ${pathname === '/live' ? 'has-live' : ''}`}>
         <Outlet />
       </main>
