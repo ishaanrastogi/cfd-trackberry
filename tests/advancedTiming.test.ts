@@ -94,3 +94,22 @@ describe('advanced timing', () => {
     expect(Math.abs(back[300].h[0] - pts[300].h[0])).toBeLessThan(0.001);
   });
 });
+
+describe('manual recalibration', () => {
+  it('forgets the mount, relearns down while still, and reports stillness', async () => {
+    const { MotionFusion } = await import('../src/utils/fusion');
+    const f = new MotionFusion();
+    const up: V3 = [0, 0.6, 0.8];
+    let t = T0;
+    const feed = (n: number, shake = 0) => { for (let i = 0; i < n; i++) { t += 1000 / 60; const w = shake * Math.sin(i); f.motion(t, [up[0] * G + w, up[1] * G, up[2] * G], null); } };
+    feed(120);
+    expect(f.isStill(1000)).toBe(true);
+    feed(60, 3);
+    expect(f.isStill(1000)).toBe(false);
+    f.axis.seed(F);
+    f.recalibrate();
+    expect(f.axis.forward).toBeNull();
+    feed(90);
+    expect(f.isStill(1000)).toBe(true);
+  });
+});

@@ -179,6 +179,28 @@ export class MotionFusion {
   private trace: FusedSpeed[] = [];
   private stillSince: number | null = null;
 
+  /**
+   * Manual recalibration (car parked, phone still): forget how the phone sits in the mount and relearn
+   * "down" straight away. Forward is relearned on the next launch or acceleration.
+   */
+  recalibrate() {
+    this.split = new GravitySplitter();
+    this.split.still = true;
+    this.axis.reset();
+    this.kf.reset(0);
+    this.faults = 0;
+    this.stillSince = null;
+    this.trace = [];
+  }
+
+  /** True if the phone has been still for the last `ms` (horizontal acceleration below ~0.06 g). */
+  isStill(ms = 1000): boolean {
+    const last = this.log.last;
+    if (!last) return false;
+    const pts = this.log.range(last.t - ms, last.t);
+    return pts.length >= Math.max(8, ms / 1000 * 15) && pts.every((p) => p.mag < 0.6);
+  }
+
   /** Process one motion event (accelerations in m/s², phone frame). */
   motion(t: number, aig: V3 | null, lin: V3 | null) {
     const dt = this.lastImuT ? (t - this.lastImuT) / 1000 : 0.016;

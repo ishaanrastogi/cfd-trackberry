@@ -17,7 +17,8 @@ import { useFusion } from '../hooks/fusion';
 import { FusionBadge } from '../components/FusionBadge';
 import { refineRunWithSensors } from '../utils/fusionRun';
 import { packImu, retimeRun, timingNote } from '../utils/fusedRun';
-import { ADVANCED_TIMING } from '../services/config';
+import { ADVANCED_TIMING, SHOW_RECALIBRATE } from '../services/config';
+import { RecalibrateButton } from '../components/RecalibrateButton';
 import type { V3 } from '../utils/fusion';
 import { fmtSpeed } from '../utils/format';
 import type { GpsSample, PerformanceRun, RunMode, TestDefinition } from '../types';
@@ -194,11 +195,12 @@ export default function PerformancePage() {
           <Speedometer speedMs={fresh && gps.sample ? gps.sample.speed : null} peakMs={0} unit={settings.speedUnit} compact showPeak={false} label={`${settings.speedUnit === 'mph' ? 'mph' : 'km/h'} · raw GPS`} />
         </div>
 
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row arm-row" style={{ marginTop: 12 }}>
           {mode === 'auto' && !armed && <button className="btn btn-primary btn-lg grow" onClick={arm} disabled={gps.status === 'denied' || gps.status === 'unsupported'}><IconFlag /> ARM AUTO-DETECT</button>}
           {mode === 'auto' && armed && <button className="btn btn-lg grow" onClick={disarm}>CANCEL</button>}
           {mode === 'manual' && !manualRunning && <button className="btn btn-primary btn-lg grow" onClick={manualStart} disabled={!gpsOk}>START</button>}
           {mode === 'manual' && manualRunning && <button className="btn btn-primary btn-lg grow" onClick={manualStop}>STOP</button>}
+          {SHOW_RECALIBRATE && <RecalibrateButton fz={fz} busy={armed || manualRunning} speedMs={fresh && gps.sample ? gps.sample.speed : null} />}
         </div>
         <div className="tiny dim" style={{ marginTop: 10, lineHeight: 1.5 }}>
           {mode === 'auto'

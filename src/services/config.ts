@@ -25,3 +25,9 @@ export const SHOW_TRACKBERRY_SPLASH = true;
  * Rollback: set to false (previous timing), or use branch `rollback/before-advanced-timing`.
  */
 export const ADVANCED_TIMING = true;
+
+/**
+ * Small "Recalibrate" button next to Arm / Start in Tests (manual sensor recalibration while parked).
+ * Rollback: set to false (button disappears, nothing else changes), or use branch `rollback/before-recalibrate`.
+ */
+export const SHOW_RECALIBRATE = true;
