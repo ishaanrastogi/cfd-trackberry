@@ -1,8 +1,10 @@
-# CFD CREW Dragy
+# CFD TRACKBERRY
 
 **Know Your Car. Measure Its Performance.**
 
-CFD CREW Dragy (built for the CFD CREW, Crazy Fast Driver's Crew) is a mobile-first, installable Progressive Web App that turns your phone into a GPS performance meter and live drive dashboard. It has a live speedometer, a map with live traffic, trip recording, Dragy-style acceleration tests, a lap timer for track days, a G-force meter and **Nova**, a voice co-pilot. Everything runs in the browser, works without an account and deploys free to GitHub Pages.
+Live at **https://ishaanrastogi.github.io/cfd-trackberry/**
+
+CFD TRACKBERRY (built for the CFD CREW, Crazy Fast Driver's Crew) is a mobile-first, installable Progressive Web App that turns your phone into a GPS performance meter and live drive dashboard. It has a live speedometer, a map with live traffic, trip recording, drag-strip style acceleration tests, a lap timer for track days, a G-force meter and **Nova**, a voice co-pilot. Everything runs in the browser, works without an account and deploys free to GitHub Pages.
 
 > ⚠️ **Safety:** Never operate your phone while driving. Configure and mount the device securely before driving or have a passenger operate it. Performance testing is only permitted on closed, legal test tracks. Do not speed or drive dangerously on public roads.
 
@@ -85,7 +87,7 @@ This type-checks the code and writes the static site to `dist/`. To build for a 
 ## 6. Create the GitHub repository
 
 1. Sign in at <https://github.com> and click **New repository**.
-2. Name it, for example `henrys-car-telemetry`. Make it **Public**, because GitHub Pages on free accounts needs a public repository. Do **not** add a README or .gitignore, because the project already has them.
+2. Name it, for example `cfd-trackberry`. Make it **Public**, because GitHub Pages on free accounts needs a public repository. Do **not** add a README or .gitignore, because the project already has them.
 3. Click **Create repository**.
 
 ## 7. Connect the local project and push to `main`
@@ -95,9 +97,9 @@ In the project folder:
 ```bash
 git init
 git add .
-git commit -m "CFD CREW Dragy"
+git commit -m "CFD TRACKBERRY"
 git branch -M main
-git remote add origin https://github.com/<your-username>/henrys-car-telemetry.git
+git remote add origin https://github.com/<your-username>/cfd-trackberry.git
 git push -u origin main
 ```
 
@@ -169,7 +171,7 @@ export default {
 
 ## 13. Application limitations
 
-* **Phone GPS is not a certified timing device.** Results are not Dragy measurements and may differ materially from dedicated 10–25 Hz GNSS devices. Most phones give about 1 fix per second through the browser. The rate is set by the device and OS and is not guaranteed.
+* **Phone GPS is not a certified timing device.** Results are not certified measurements and may differ materially from dedicated 10–25 Hz GNSS devices. Most phones give about 1 fix per second through the browser. The rate is set by the device and OS and is not guaranteed.
 * **Honest maths:** missing samples are never filled in. A gap longer than 2 s inside a run makes that attempt invalid. A threshold crossing is interpolated only between adjacent valid samples ≤ 1 s apart (you can configure this), and the result is marked *est.*. Otherwise the conservative sample time is used. Runs with gaps, poor accuracy or position-derived speed are flagged. The smoothed display speed is never used for results.
 * **Background:** mobile browsers may pause GPS (and Nova) when the screen locks or the app is backgrounded. Recording cannot be guaranteed in the background. The app asks for a screen wake lock where supported, and you should keep it in the foreground.
 * **Storage:** all data lives in this browser's IndexedDB. It is lost if you clear site data, use private browsing or switch devices without a **JSON backup**. The app requests persistent storage, but browsers may still evict data.
@@ -186,4 +188,4 @@ export default {
 
 ---
 
-CFD CREW Dragy · Know Your Car. Measure Its Performance.
+CFD TRACKBERRY · Know Your Car. Measure Its Performance.
