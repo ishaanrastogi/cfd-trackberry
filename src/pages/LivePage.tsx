@@ -119,6 +119,12 @@ export default function LivePage() {
           recenterSignal={recenter}
         />
         <div className="map-overlay-tl">
+          <button className={`icon-btn compass-btn ${settings.mapOrientation === 'heading' ? 'on' : ''}`}
+            onClick={() => { const o = settings.mapOrientation === 'heading' ? 'north' : 'heading'; update({ mapOrientation: o }); setFollow(true); toast(o === 'heading' ? 'Map follows your direction' : 'North up'); }}
+            aria-label={settings.mapOrientation === 'heading' ? 'Map follows driving direction. Tap for north up' : 'North up. Tap to follow driving direction'} aria-pressed={settings.mapOrientation === 'heading'}>
+            <svg viewBox="0 0 24 24" width="22" height="22" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform .3s' }} aria-hidden="true"><path d="M12 2 L16 12 L12 10.5 L8 12 Z" fill="#ef4444" /><path d="M12 22 L8 12 L12 13.5 L16 12 Z" fill="currentColor" opacity=".55" /></svg>
+            <span className="compass-label">{settings.mapOrientation === 'heading' ? 'FOLLOW' : 'N'}</span>
+          </button>
           {rec.state === 'recording' && <span className="status-pill"><span className="dot red pulse" />REC {fmtDuration(rec.stats.durationS)}</span>}
           {rec.state === 'paused' && <span className="status-pill"><span className="dot amber" />PAUSED</span>}
           <TrafficChip freshness={freshness} lastSuccess={traffic.lastSuccess} now={now} />
@@ -132,12 +138,7 @@ export default function LivePage() {
           <button className={`icon-btn ${settings.novaEnabled ? 'on' : ''}`} onClick={() => { const on = !settings.novaEnabled; update({ novaEnabled: on }); if (!on) novaStop(); toast(on ? 'Nova voice on' : 'Nova muted'); }} aria-pressed={settings.novaEnabled} aria-label="Toggle Nova voice alerts">{settings.novaEnabled ? <IconVolume /> : <IconMute />}</button>
           <button className="icon-btn" onClick={toggleFullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen map'}>{fullscreen ? <IconShrink /> : <IconExpand />}</button>
           <button className={`icon-btn ${follow ? 'on' : ''}`} onClick={() => { setFollow(true); setRecenter((n) => n + 1); }} aria-label="Recenter and follow"><IconLocate /></button>
-          <button className={`icon-btn compass-btn ${settings.mapOrientation === 'heading' ? 'on' : ''}`}
-            onClick={() => { const o = settings.mapOrientation === 'heading' ? 'north' : 'heading'; update({ mapOrientation: o }); setFollow(true); toast(o === 'heading' ? 'Map follows your direction' : 'North up'); }}
-            aria-label={settings.mapOrientation === 'heading' ? 'Map follows driving direction. Tap for north up' : 'North up. Tap to follow driving direction'} aria-pressed={settings.mapOrientation === 'heading'}>
-            <svg viewBox="0 0 24 24" width="22" height="22" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform .3s' }} aria-hidden="true"><path d="M12 2 L16 12 L12 10.5 L8 12 Z" fill="#ef4444" /><path d="M12 22 L8 12 L12 13.5 L16 12 Z" fill="currentColor" opacity=".55" /></svg>
-            <span className="compass-label">{settings.mapOrientation === 'heading' ? 'FOLLOW' : 'N'}</span>
-          </button>
+
           {showStyles && (
             <div className="popover" style={{ position: 'absolute', right: 52, top: 0 }}>
               <div className="card-title" style={{ margin: 0 }}>Map style</div>
