@@ -12,6 +12,7 @@ import { IconBack, IconDownload, IconFlag, IconShare, IconTrash } from '../compo
 import { GPS_DISCLAIMER } from '../components/SafetyNotice';
 import { nodeToPng, savePng, sharePng } from '../services/share';
 import { ShareLong } from '../components/ShareLong';
+import { timingNote } from '../utils/fusedRun';
 import { ExportZip } from '../components/ExportZip';
 import { fmtDateTime } from '../utils/format';
 import { speedFromKmh, speedLabel } from '../utils/units';
@@ -93,7 +94,7 @@ export default function RunDetailPage() {
       {!r.completed && <Banner kind="warn"><strong>Incomplete run.</strong> {r.failureReason}</Banner>}
 
       <div className="tiles">
-        <Tile label="Elapsed" value={r.elapsedS != null ? r.elapsedS.toFixed(2) : '--'} unit="s" sub={r.startEstimated || r.endEstimated ? `${[r.startEstimated && 'start', r.endEstimated && 'finish'].filter(Boolean).join(' & ')} interpolated (est.)` : 'sample timestamps'} />
+        <Tile label="Elapsed" value={r.elapsedS != null ? r.elapsedS.toFixed(2) : '--'} unit={r.uncertaintyS != null ? `s ±${r.uncertaintyS.toFixed(2)}` : 's'} sub={r.fusion?.mode ? timingNote(r) : r.startEstimated || r.endEstimated ? `${[r.startEstimated && 'start', r.endEstimated && 'finish'].filter(Boolean).join(' & ')} interpolated (est.)` : 'sample timestamps'} />
         <Tile label="Trap speed" value={fmtKmh(r.trapSpeedKmh)} unit={speedLabel(u)} />
         <Tile label="Start → finish" value={`${fmtKmh(r.startSpeedKmh)} → ${fmtKmh(r.endSpeedKmh)}`} unit={speedLabel(u)} />
         <Tile label="Distance" value={r.distanceM != null ? r.distanceM.toFixed(1) : '--'} unit="m" />
@@ -103,7 +104,8 @@ export default function RunDetailPage() {
 
       {r.fusion && (
         <div className="tiny dim">
-          Timing sharpened with motion sensors
+          {r.fusion.mode === 'interpolated' ? 'Timed between GPS points (no usable motion data)' : 'Timing sharpened with motion sensors'}
+          {r.uncertaintyS != null && <> · error range ±{r.uncertaintyS.toFixed(2)} s</>}
           {r.fusion.startShiftS != null && <> · launch {r.fusion.startShiftS > 0 ? '+' : ''}{r.fusion.startShiftS.toFixed(2)} s</>}
           {r.fusion.endShiftS != null && <> · finish {r.fusion.endShiftS > 0 ? '+' : ''}{r.fusion.endShiftS.toFixed(2)} s</>}
           {r.fusion.gpsElapsedS != null && <> · GPS-only time {r.fusion.gpsElapsedS.toFixed(2)} s</>}
@@ -159,7 +161,7 @@ export default function RunDetailPage() {
           kind: isPb ? 'Performance run · personal best' : 'Performance run',
           title: run.testName,
           subtitle: fmtDateTime(run.startedAt),
-          hero: { label: r.completed ? 'Time' : 'Incomplete run', value: r.elapsedS != null ? r.elapsedS.toFixed(2) : '--', unit: 's' },
+          hero: { label: r.completed ? 'Time' : 'Incomplete run', value: r.elapsedS != null ? r.elapsedS.toFixed(2) : '--', unit: r.uncertaintyS != null ? `s ±${r.uncertaintyS.toFixed(2)}` : 's' },
           stats: [
             { label: 'Trap speed', value: fmtKmh(r.trapSpeedKmh), unit: speedLabel(u) },
             { label: 'Peak speed', value: fmtKmh(r.peakSpeedKmh), unit: speedLabel(u) },

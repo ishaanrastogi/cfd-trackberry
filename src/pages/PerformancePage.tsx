@@ -16,6 +16,9 @@ import { uid } from '../utils/id';
 import { useFusion } from '../hooks/fusion';
 import { FusionBadge } from '../components/FusionBadge';
 import { refineRunWithSensors } from '../utils/fusionRun';
+import { packImu, retimeRun, timingNote } from '../utils/fusedRun';
+import { ADVANCED_TIMING } from '../services/config';
+import type { V3 } from '../utils/fusion';
 import { fmtSpeed } from '../utils/format';
 import type { GpsSample, PerformanceRun, RunMode, TestDefinition } from '../types';
 
@@ -48,7 +51,8 @@ export default function PerformancePage() {
   const history = useRef<ReturnType<typeof toPerf>[]>([]);
   const manualBuf = useRef<ReturnType<typeof toPerf>[]>([]);
   const prevState = useRef<string>('');
-  const analyzeOpts = { launchThresholdKmh: settings.launchThresholdKmh, maxInterpolationGapS: settings.maxInterpolationGapS };
+  // Advanced timing: never snap a crossing to the next GPS point just because fixes came slightly over 1 s apart.
+  const analyzeOpts = { launchThresholdKmh: settings.launchThresholdKmh, maxInterpolationGapS: ADVANCED_TIMING ? Math.max(settings.maxInterpolationGapS, 2.5) : settings.maxInterpolationGapS };
   const alertOpts = { sound: settings.soundAlerts, vibration: settings.vibrationAlerts };
 
   // Rolling 3-minute history of validated samples (used to store the run's raw data).
@@ -68,7 +72,15 @@ export default function PerformancePage() {
         if (st.state !== 'running') setRunningSince(null);
         prevState.current = st.state;
       }
-      if (st.state === 'completed' && st.result && fz.enabled && st.result.startT != null) {
+      let runForward: V3 | null = null;
+      if (st.state === 'completed' && st.result && ADVANCED_TIMING && st.result.startT != null) {
+        // Advanced timing: exact crossings between GPS points, motion sensors through the whole run.
+        const imu = fz.enabled ? fz.engine.log.range(st.result.startT - 4000, p.t + 500) : [];
+        const rt = retimeRun(st.result, det.samples, test, settings.launchThresholdKmh, imu, fz.engine.forward);
+        st.result = rt.result;
+        runForward = rt.forward;
+        st.elapsedS = st.result.elapsedS ?? st.elapsedS;
+      } else if (st.state === 'completed' && st.result && fz.enabled && st.result.startT != null) {
         // Sensor fusion: sharpen launch onset and the finish between GPS fixes.
         const imu = fz.engine.log.range(st.result.startT - 4000, p.t + 500);
         st.result = refineRunWithSensors(st.result, det.samples, test, settings.launchThresholdKmh, imu, fz.engine.forward);
@@ -77,7 +89,7 @@ export default function PerformancePage() {
       setStatus({ ...st });
       if (st.state === 'completed' && st.result) {
         alertEvent('finish', alertOpts);
-        void persist(st.result, 'auto');
+        void persist(st.result, 'auto', undefined, runForward);
         setArmed(false);
       }
     }
@@ -89,13 +101,18 @@ export default function PerformancePage() {
     return () => window.clearInterval(id);
   }, [runningSince, manualRunning]);
 
-  async function persist(result: PerformanceRun['result'], runMode: RunMode, samplesOverride?: ReturnType<typeof toPerf>[]) {
+  async function persist(result: PerformanceRun['result'], runMode: RunMode, samplesOverride?: ReturnType<typeof toPerf>[], forward?: V3 | null) {
     const run: PerformanceRun = {
       id: uid('run_'), vehicleId: null, testId: test.id, testName: test.name, definition: test, mode: runMode,
       startedAt: result.startT ?? Date.now(), result, notes: '',
     };
     const from = (result.startT ?? 0) - 3000;
     const to = (result.endT ?? Date.now()) + 1500;
+    if (ADVANCED_TIMING && fz.enabled) {
+      // Keep the motion-sensor data with the run so it can be exported and re-analysed.
+      const imu = packImu(fz.engine.log.range(samplesOverride?.[0]?.t ?? from, to), forward ?? fz.engine.forward);
+      if (imu) run.imu = imu;
+    }
     const src = samplesOverride ?? history.current.filter((s) => s.t >= from && s.t <= to);
     await saveRun(run, src.map((s) => ({ t: s.t, lat: s.lat, lon: s.lon, accuracy: s.accuracy, rawSpeed: s.rawSpeed, speed: s.speed, speedSource: s.speedSource ?? 'gps', heading: s.heading })));
     setLastRun(run);
@@ -134,8 +151,14 @@ export default function PerformancePage() {
     alertEvent('finish', alertOpts);
     const buf = manualBuf.current.slice();
     let r = analyzeRun(buf, test, analyzeOpts);
+    let fwd: V3 | null = null;
+    if (r.completed && ADVANCED_TIMING && r.startT != null) {
+      const imu = fz.enabled ? fz.engine.log.range(r.startT - 4000, (r.endT ?? Date.now()) + 500) : [];
+      const rt = retimeRun(r, buf, test, settings.launchThresholdKmh, imu, fz.engine.forward);
+      r = rt.result; fwd = rt.forward;
+    }
     if (!r.completed) r = manualSegmentSummary(buf, analyzeOpts);
-    await persist(r, 'manual', buf);
+    await persist(r, 'manual', buf, fwd);
   };
 
   const pbFor = (t: TestDefinition) => personalBest(runs, t.id);
@@ -166,7 +189,7 @@ export default function PerformancePage() {
         <div className={`run-state ${stateLabel}`} style={{ marginTop: 12 }}>
           {manualRunning ? 'Manual timing' : status ? status.message : mode === 'auto' ? 'Not armed' : 'Ready for manual timing'}
         </div>
-        <div className="run-timer num" style={{ margin: '8px 0' }}>{(stateLabel === 'completed' && status?.result ? status.result.elapsedS ?? 0 : liveElapsed).toFixed(2)}<span className="muted" style={{ fontSize: 22 }}> s</span></div>
+        <div className="run-timer num" style={{ margin: '8px 0' }}>{(stateLabel === 'completed' && status?.result ? status.result.elapsedS ?? 0 : liveElapsed).toFixed(2)}<span className="muted" style={{ fontSize: 22 }}> s</span>{stateLabel === 'completed' && status?.result?.uncertaintyS != null && <span className="muted" style={{ fontSize: 18 }}> ±{status.result.uncertaintyS.toFixed(2)}</span>}</div>
         <div style={{ maxWidth: 240, margin: '0 auto' }}>
           <Speedometer speedMs={fresh && gps.sample ? gps.sample.speed : null} peakMs={0} unit={settings.speedUnit} compact showPeak={false} label={`${settings.speedUnit === 'mph' ? 'mph' : 'km/h'} · raw GPS`} />
         </div>
@@ -228,7 +251,7 @@ function LastResult({ run, onOpen, isPb }: { run: PerformanceRun; onOpen: () => 
       <div className="row-between"><div className="card-title" style={{ margin: 0 }}>Last result</div><div className="row">{isPb && <span className="pb-badge">PB</span>}<QualityChip grade={r.quality.grade} /></div></div>
       {r.completed ? (
         <div className="tiles three" style={{ marginTop: 10 }}>
-          <Tile label="Time" value={r.elapsedS!.toFixed(2)} unit="s" sub={r.startEstimated || r.endEstimated ? 'includes estimated crossing' : 'sample-based'} />
+          <Tile label="Time" value={r.elapsedS!.toFixed(2)} unit={r.uncertaintyS != null ? `s ±${r.uncertaintyS.toFixed(2)}` : 's'} sub={timingNote(r)} />
           <Tile label={run.definition.kind === 'distance' ? 'Trap' : 'Distance'} value={run.definition.kind === 'distance' ? fmtSpeed((r.trapSpeedKmh ?? 0) / 3.6, settings.speedUnit, 1) : `${r.distanceM?.toFixed(0)} m`} />
           <Tile label="Avg accel" value={r.avgAccelMs2 != null ? (r.avgAccelMs2 / 9.80665).toFixed(2) : '--'} unit="g" />
         </div>
@@ -283,3 +306,4 @@ function CustomTestModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
     </Modal>
   );
 }
+

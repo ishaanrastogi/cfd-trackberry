@@ -49,7 +49,7 @@ export const BUILT_IN_TESTS: TestDefinition[] = [
   { id: 'quarter', name: '1/4 mile', kind: 'distance', distanceM: MILE / 4, builtIn: true },
 ];
 
-const DISTANCE_SPLITS: { label: string; m: number }[] = [
+export const DISTANCE_SPLITS: { label: string; m: number }[] = [
   { label: '60 ft', m: 60 * FT },
   { label: '330 ft', m: 330 * FT },
   { label: '1/8 mile', m: MILE / 8 },
@@ -57,7 +57,7 @@ const DISTANCE_SPLITS: { label: string; m: number }[] = [
   { label: '1/4 mile', m: MILE / 4 },
 ];
 
-const SPEED_SPLIT_KMH = [30, 50, 60, 80, 100, 120, 140, 160, 180, 200, 250, 300];
+export const SPEED_SPLIT_KMH = [30, 50, 60, 80, 100, 120, 140, 160, 180, 200, 250, 300];
 
 interface Crossing {
   t: number; // ms

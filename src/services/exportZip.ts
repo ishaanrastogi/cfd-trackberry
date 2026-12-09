@@ -127,14 +127,30 @@ function runFiles(run: PerformanceRun, samples: RunSample[]): Files {
     ['Type', 'Performance run'], ['Test', run.testName], ['Date', local(run.startedAt)], ['Mode', run.mode], ['Completed', r.completed], ['Failure reason', r.failureReason ?? ''],
     ['Time (s)', r3(r.elapsedS)], ['Trap speed (km/h)', r3(r.trapSpeedKmh)], ['Start speed (km/h)', r3(r.startSpeedKmh)], ['End speed (km/h)', r3(r.endSpeedKmh)],
     ['Distance (m)', r3(r.distanceM)], ['Peak speed (km/h)', r3(r.peakSpeedKmh)], ['Average accel (g)', r.avgAccelMs2 != null ? r3(r.avgAccelMs2 / 9.80665) : null], ['Peak accel (g)', r.peakAccelMs2 != null ? r3(r.peakAccelMs2 / 9.80665) : null],
-    ['GPS quality', `${r.quality.grade} (${r.quality.score}/100)`], ['Notes', run.notes],
+    ['GPS quality', `${r.quality.grade} (${r.quality.score}/100)`],
+    ['Timing method', r.fusion?.mode === 'fused' ? 'GPS + motion sensors' : r.fusion?.mode === 'interpolated' ? 'Between GPS points' : r.fusion ? 'Sensor-refined' : 'GPS samples'],
+    ['Error range (± s)', r.uncertaintyS ?? null], ['GPS-only time (s)', r3(r.fusion?.gpsElapsedS ?? null)],
+    ['Motion samples', run.imu ? run.imu.t.length : 0], ['Notes', run.notes],
   ];
+  const motion = run.imu ? motionRows(run, t0) : [];
   return {
     'gps-samples.csv': strToU8(toCsv(pts)),
     ...(splits.length ? { 'splits.csv': strToU8(toCsv(splits)) } : {}),
+    ...(motion.length ? { 'motion-sensors.csv': strToU8(toCsv(motion)) } : {}),
     'run.json': strToU8(JSON.stringify({ app: 'CFD TRACKBERRY', type: 'run', run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2)),
-    'run.xlsx': makeXlsx([{ name: 'Summary', rows: kv(summary) }, { name: 'Splits', rows: table(splits) }, { name: 'GPS samples', rows: table(pts) }]),
+    'run.xlsx': makeXlsx([{ name: 'Summary', rows: kv(summary) }, { name: 'Splits', rows: table(splits) }, { name: 'GPS samples', rows: table(pts) }, ...(motion.length ? [{ name: 'Motion sensors', rows: table(motion) }] : [])]),
   };
+}
+
+/** Motion-sensor rows: horizontal acceleration in the phone frame (m/s²) and along the car's forward axis. */
+function motionRows(run: PerformanceRun, t0: number) {
+  const m = run.imu!;
+  const f = m.forward;
+  return m.t.map((dt, i) => ({
+    time_iso: iso(m.t0 + dt), t_rel_s: r3((m.t0 + dt - t0) / 1000),
+    ax_ms2: m.hx[i], ay_ms2: m.hy[i], az_ms2: m.hz[i],
+    forward_ms2: f ? r3(m.hx[i] * f[0] + m.hy[i] * f[1] + m.hz[i] * f[2]) : null,
+  }));
 }
 
 const README = (what: string) => strToU8(`CFD TRACKBERRY data export
@@ -147,7 +163,9 @@ Each folder holds one item:
   *.json  the full raw record, every field (re-usable by other tools)
   *.xlsx  Excel workbook with a Summary tab plus the data tabs
 
-Speeds are in km/h, distances in metres or km, times in seconds. All data comes from phone GPS and is approximate.
+motion-sensors.csv (runs, when available) holds the phone's acceleration around the run in m/s².
+
+Speeds are in km/h, distances in metres or km, times in seconds. Data comes from phone GPS and motion sensors and is approximate.
 `);
 
 const nest = (prefix: string, files: Files): Files => Object.fromEntries(Object.entries(files).map(([k, v]) => [`${prefix}/${k}`, v]));

@@ -18,3 +18,10 @@ export const APP_VERSION = '1.0.0';
  * also holds the app exactly as it was before this was added.
  */
 export const SHOW_TRACKBERRY_SPLASH = true;
+
+/**
+ * Advanced launch timing: exact crossing moments between GPS points, motion sensors blended through the
+ * whole run, wobble-proof start detection, sensor data saved with each run, and an error range on times.
+ * Rollback: set to false (previous timing), or use branch `rollback/before-advanced-timing`.
+ */
+export const ADVANCED_TIMING = true;

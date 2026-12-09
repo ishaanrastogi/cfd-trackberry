@@ -227,7 +227,9 @@ export interface RunResult {
   quality: RunQuality;
   failureReason?: string;
   /** Set when motion sensors refined the GPS timing (launch onset / finish between fixes). */
-  fusion?: { startShiftS: number | null; endShiftS: number | null; gpsElapsedS: number | null };
+  fusion?: { startShiftS: number | null; endShiftS: number | null; gpsElapsedS: number | null; mode?: 'fused' | 'interpolated' };
+  /** Estimated ± error of elapsedS in seconds (advanced timing). */
+  uncertaintyS?: number;
 }
 
 export interface PerformanceRun {
@@ -240,6 +242,19 @@ export interface PerformanceRun {
   startedAt: number;
   result: RunResult;
   notes: string;
+  /** Motion-sensor data around the run (horizontal acceleration in the phone frame, m/s²). */
+  imu?: RunImu;
+}
+
+export interface RunImu {
+  /** Epoch ms of the first sample; t holds ms offsets from it. */
+  t0: number;
+  t: number[];
+  hx: number[];
+  hy: number[];
+  hz: number[];
+  /** Learned forward axis in the phone frame, if known. */
+  forward: [number, number, number] | null;
 }
 
 export interface RunSample {
