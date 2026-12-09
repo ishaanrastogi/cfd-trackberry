@@ -11,3 +11,10 @@ export const APP_NAME = "CFD TRACKBERRY";
 export const APP_SHORT = 'TRACKBERRY';
 export const APP_TAGLINE = 'Know Your Car. Measure Its Performance.';
 export const APP_VERSION = '1.0.0';
+
+/**
+ * Loading screen shows the TRACKBERRY wordmark "from" the CFD CREW badge.
+ * Rollback: set to false (old splash: CFD CREW badge + name). Branch `rollback/before-trackberry-splash`
+ * also holds the app exactly as it was before this was added.
+ */
+export const SHOW_TRACKBERRY_SPLASH = true;

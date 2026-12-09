@@ -1,3 +1,4 @@
+import { SHOW_TRACKBERRY_SPLASH } from './services/config';
 import { safeSession } from './utils/safeStorage';
 import { lazy, Suspense, useEffect, useState, Component, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -52,7 +53,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 export default function App() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const id = window.setTimeout(() => setReady(true), 650);
+    // Give the brand splash a moment on screen (it animates in); the plain one stays short.
+    const id = window.setTimeout(() => setReady(true), SHOW_TRACKBERRY_SPLASH ? 1400 : 650);
     void requestPersistentStorage();
     return () => window.clearTimeout(id);
   }, []);
