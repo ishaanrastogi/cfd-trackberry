@@ -263,6 +263,8 @@ export interface AppSettings {
   smoothing: SmoothingMode;
   accuracyThresholdM: number;
   mapStyle: MapStyleId;
+  /** Live map: keep north up, or turn the map with the driving direction. */
+  mapOrientation: 'north' | 'heading';
   trafficEnabled: boolean;
   trafficIncidents: boolean;
   trafficRefreshS: number;

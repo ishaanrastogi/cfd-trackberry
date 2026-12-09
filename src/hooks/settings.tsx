@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   smoothing: 'balanced',
   accuracyThresholdM: 50,
   mapStyle: 'auto',
+  mapOrientation: 'heading',
   trafficEnabled: true,
   trafficIncidents: true,
   trafficRefreshS: 120,

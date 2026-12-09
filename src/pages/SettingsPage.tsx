@@ -120,6 +120,10 @@ export default function SettingsPage() {
           <Segmented<MapStyleId> ariaLabel="Map style" value={s.mapStyle} onChange={(v) => update({ mapStyle: v })} options={MAP_STYLES.map((m) => ({ value: m.id, label: m.label, disabled: m.requiresKey && !maptilerKey }))} />
         </div>
         <div className="field" style={{ paddingBottom: 12 }}>
+          <div className="label">Map direction while driving</div>
+          <Segmented<'heading' | 'north'> ariaLabel="Map direction" value={s.mapOrientation} onChange={(v) => update({ mapOrientation: v })} options={[{ value: 'heading', label: 'Follow my direction' }, { value: 'north', label: 'North up' }]} />
+        </div>
+        <div className="field" style={{ paddingBottom: 12 }}>
           <label htmlFor="mtkey">MapTiler API key (satellite / hybrid)</label>
           <input id="mtkey" className="input" type="password" autoComplete="off" value={s.maptilerKey} onChange={(e) => update({ maptilerKey: e.target.value })} placeholder={ENV.maptilerKey ? 'Using key from build configuration' : 'Optional'} />
           <div className="help">Stored only in this browser. Restrict the key to your website domain in the MapTiler dashboard.</div>

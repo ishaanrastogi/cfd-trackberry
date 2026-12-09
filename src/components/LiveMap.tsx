@@ -21,6 +21,9 @@ interface Props {
   heading: number | null;
   route: [number, number][][];
   follow: boolean;
+  /** 'heading': the map turns so the driving direction points up (while following). */
+  orientation: 'north' | 'heading';
+  onBearing?: (deg: number) => void;
   onFollowChange: (f: boolean) => void;
   mapStyle: MapStyleId;
   theme: ResolvedTheme;
@@ -51,7 +54,7 @@ function firstSymbolLayer(map: MLMap): string | undefined {
 }
 
 export function LiveMap(props: Props) {
-  const { position, heading, route, follow, onFollowChange, mapStyle, theme, maptilerKey, traffic, onTrafficStatus, onMapError, recenterSignal } = props;
+  const { position, heading, route, follow, orientation, onBearing, onFollowChange, mapStyle, theme, maptilerKey, traffic, onTrafficStatus, onMapError, recenterSignal } = props;
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -61,6 +64,8 @@ export function LiveMap(props: Props) {
   const statusRef = useRef<TrafficStatus>({ lastSuccess: null, lastAttempt: null, lastError: null, incidents: [], incidentsFetchedAt: null });
   const bustRef = useRef(Date.now());
   followRef.current = follow;
+  const orientRef = useRef(orientation);
+  orientRef.current = orientation;
 
   const emit = () => onTrafficStatus?.({ ...statusRef.current });
 
@@ -87,6 +92,7 @@ export function LiveMap(props: Props) {
     map.touchZoomRotate.disableRotation();
     map.on('style.load', () => setStyleReady((n) => n + 1));
     map.on('dragstart', () => { if (followRef.current) onFollowChange(false); });
+    map.on('rotate', () => onBearing?.(map.getBearing()));
     map.on('error', (e: maplibregl.ErrorEvent & { sourceId?: string }) => {
       const sid = e.sourceId;
       if (sid === 'tt-flow' || sid === 'tt-incidents') {
@@ -241,6 +247,15 @@ export function LiveMap(props: Props) {
     src.setData({ type: 'FeatureCollection', features: position ? [circlePolygon(position.lat, position.lon, position.accuracy)] : [] });
   }
 
+  /** Bearing (and a lower car position, so you see more road ahead) for the current orientation mode. */
+  function cameraFor(map: MLMap): { bearing: number; offset: [number, number] } {
+    if (orientRef.current === 'heading' && followRef.current) {
+      const h = heading ?? map.getBearing();
+      return { bearing: h, offset: [0, Math.round(map.getContainer().clientHeight * 0.18)] };
+    }
+    return { bearing: orientRef.current === 'north' ? 0 : map.getBearing(), offset: [0, 0] };
+  }
+
   // ---- Marker & follow ----
   useEffect(() => {
     const map = mapRef.current;
@@ -261,7 +276,7 @@ export function LiveMap(props: Props) {
     }
     if (followRef.current) {
       const z = map.getZoom() < 13 ? 16 : map.getZoom();
-      map.easeTo({ center: [position.lon, position.lat], zoom: z, duration: 600, essential: true });
+      map.easeTo({ center: [position.lon, position.lat], zoom: z, duration: 600, essential: true, ...cameraFor(map) });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position?.lat, position?.lon, position?.accuracy, heading]);
@@ -269,9 +284,17 @@ export function LiveMap(props: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !recenterSignal || !position) return;
-    map.easeTo({ center: [position.lon, position.lat], zoom: Math.max(map.getZoom(), 16), duration: 500 });
+    map.easeTo({ center: [position.lon, position.lat], zoom: Math.max(map.getZoom(), 16), duration: 500, ...cameraFor(map) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recenterSignal]);
+
+  // Switching north-up / heading-up turns the map straight away.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.easeTo({ duration: 500, ...cameraFor(map), ...(followRef.current && position ? { center: [position.lon, position.lat] } : {}) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orientation]);
 
   // Resize when container changes (layout toggle / fullscreen).
   useEffect(() => {
