@@ -131,7 +131,7 @@ export function speedLine(value: number, unitWord: string, kmh: number): string 
   if (kmh < 160) return pick([
     `${n}. Check the limit, only if it's legal here.`,
     `${n}. Watch your speed, please.`,
-    `Heads up, ${n}. Make sure this is a closed track.`,
+    `Heads up, ${n}. Watch the limit, closed track only.`,
   ]);
   if (kmh < 220) return pick([
     `Warning, ${n}. Closed track only. Stay focused, you're doing fine.`,
