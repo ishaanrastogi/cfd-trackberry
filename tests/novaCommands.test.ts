@@ -55,6 +55,18 @@ describe('Nova commands', () => {
     ["what's my best 0 to 100", 'best'], ['how fast am I going', 'speed'], ['what can you do', 'help'],
     ['arm the test', 'test'], ['make me a sandwich', 'unknown'],
   ])('%s -> %s', (s, type) => { expect(parseCommand(s).type).toBe(type); });
+  it('a test without a range asks instead of arming the default', () => {
+    const c = parseCommand('start a test');
+    expect(c.type === 'test' && c.spec == null && !c.current).toBe(true);
+    const a = parseCommand('arm the test again');
+    expect(a.type === 'test' && a.current).toBe(true);
+    expect(parseCommand('Nova start a trip').type).toBe('startTrip');
+  });
+  it('wake word with a pause or comma, and Nova alone at the start', () => {
+    expect(splitWake('Hey, Nova. Start a test from 20 to 80')?.rest).toBe('Start a test from 20 to 80');
+    expect(splitWake('Nova start a trip')?.rest).toBe('start a trip');
+    expect(splitWake('hey noah start a trip')?.rest).toBe('start a trip');
+  });
   it('best time keeps the test', () => {
     const c = parseCommand("what's my best zero to one hundred");
     expect(c.type === 'best' && c.spec && c.spec.kind === 'speed' && c.spec.toKmh).toBe(100);

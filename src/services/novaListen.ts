@@ -39,6 +39,8 @@ export interface EarHandlers {
   onState: (s: EarState) => void;
   /** Heard text, for the on-screen caption. */
   onHeard?: (text: string) => void;
+  /** Recogniser error code (not-allowed, network, audio-capture...). */
+  onProblem?: (code: string) => void;
 }
 
 export class NovaEars {
@@ -85,11 +87,15 @@ export class NovaEars {
 
   private onError = (e: { error: string }) => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      // Either the mic is blocked, or (iPhone) listening was started without a tap. A tap retries.
       this.wakeWanted = false;
       this.mode = 'off';
       this.kill();
       this.setState('blocked');
+    } else if (e.error === 'language-not-supported' && this.lang !== 'en-US') {
+      this.lang = 'en-US';
     }
+    if (e.error !== 'no-speech' && e.error !== 'aborted') this.h.onProblem?.(e.error);
   };
 
   /** Mic button: listen for one command now. Must be called from a tap the first time (iPhone). */
@@ -121,8 +127,10 @@ export class NovaEars {
   startWake() {
     this.wakeWanted = true;
     this.quickEnds = 0;
+    this.speakingPaused = false;
+    if (this.state === 'blocked') this.state = 'off';
     if (this.mode === 'off') this.runWake();
-    if (this.state !== 'command') this.setState('wake');
+    if (this.state !== 'command' && this.wakeWanted) this.setState('wake');
   }
 
   stopWake() {
@@ -154,30 +162,43 @@ export class NovaEars {
     this.rec = r;
     this.mode = 'wake';
     this.startedAt = Date.now();
-    let handled = -1;
+    // Treat a pause in speech as the end of a sentence (more reliable than isFinal, which iPhone rarely sends
+    // in continuous mode, and lets "Hey NOVA ... start a test from 20 to 80" finish even with a short pause).
+    let timer: number | null = null;
+    let latest = '';
+    const flush = () => {
+      if (timer) { window.clearTimeout(timer); timer = null; }
+      const text = latest.trim();
+      latest = '';
+      if (!text) return;
+      const w = splitWake(text);
+      if (w) {
+        this.h.onHeard?.(text);
+        this.restartFresh();
+        if (/[a-z0-9]/i.test(w.rest)) { this.awaitingCommandUntil = 0; this.h.onCommand(w.rest); }
+        else { this.awaitingCommandUntil = Date.now() + 8000; this.h.onWake(); }
+      } else if (Date.now() < this.awaitingCommandUntil) {
+        this.awaitingCommandUntil = 0;
+        this.h.onHeard?.(text);
+        this.restartFresh();
+        this.h.onCommand(text);
+      } else if (text.length > 160) {
+        this.restartFresh(); // long chatter without the wake word: start over
+      }
+    };
     r.onresult = (e) => {
       if (novaSpeaking()) return;
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (i <= handled) continue;
-        const res = e.results[i];
-        const text = res[0].transcript;
-        const w = splitWake(text);
-        const waiting = Date.now() < this.awaitingCommandUntil;
-        if (w) this.h.onHeard?.(text);
-        if (!res.isFinal) continue;
-        handled = i;
-        if (w) {
-          if (w.rest.split(' ').filter(Boolean).length >= 1 && /[a-z0-9]/i.test(w.rest)) { this.awaitingCommandUntil = 0; this.h.onCommand(w.rest); }
-          else { this.awaitingCommandUntil = Date.now() + 7000; this.h.onWake(); }
-        } else if (waiting && text.trim()) {
-          this.awaitingCommandUntil = 0;
-          this.h.onHeard?.(text);
-          this.h.onCommand(text.trim());
-        }
-      }
+      let t = '';
+      for (let i = 0; i < e.results.length; i++) t += `${e.results[i][0].transcript} `;
+      latest = t;
+      if (timer) window.clearTimeout(timer);
+      const live = splitWake(t) != null || Date.now() < this.awaitingCommandUntil;
+      timer = window.setTimeout(flush, live ? 1300 : 700);
     };
     r.onerror = this.onError;
     r.onend = () => {
+      flush();
+      if (this.rec !== r) return; // already restarted by flush
       this.rec = null;
       this.mode = 'off';
       // Back off if the browser keeps ending straight away (e.g. no mic, or another app has it).
@@ -186,6 +207,16 @@ export class NovaEars {
     };
     try { r.start(); } catch { this.mode = 'off'; this.scheduleWake(1500); }
   }
+
+  /** End this listening session and start a clean one (after a command, so old words don't linger). */
+  private restartFresh() {
+    this.kill();
+    this.mode = 'off';
+    this.scheduleWake(200);
+  }
+
+  /** Treat the next sentence as a reply (no wake word needed), e.g. after "Which test?". */
+  expectReply(ms = 8000) { this.awaitingCommandUntil = Date.now() + ms; }
 
   /** True while waiting for the command after a bare "Hey NOVA". */
   get awaiting() { return Date.now() < this.awaitingCommandUntil; }

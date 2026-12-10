@@ -14,7 +14,7 @@ export type NovaCommand =
   | { type: 'stopTrip' }
   | { type: 'pauseTrip' }
   | { type: 'resumeTrip' }
-  | { type: 'test'; spec: TestSpec | null } // null = the test currently selected
+  | { type: 'test'; spec: TestSpec | null; current?: boolean } // no spec: ask, unless they said "arm it" / "current test"
   | { type: 'cancel' }
   | { type: 'recalibrate' }
   | { type: 'best'; spec: TestSpec | null }
@@ -23,12 +23,12 @@ export type NovaCommand =
   | { type: 'unknown'; text: string };
 
 /** Wake phrases: "Hey / Hello / Hi / Yo NOVA" (plus common mishearings of "Nova"). */
-export const WAKE_RE = /\b(?:hey|hello|hi|yo|hiya|ok|okay)[\s,.!]+nova\b[\s,.!?]*/i;
+export const WAKE_RE = /(?:\b(?:hey|hello|hi|yo|hiya|ok|okay)[\s,.!]+nova\b|^nova\b)[\s,.!?]*/i;
 
 /** Recognisers often hear "Nova" as something close. */
 export function normaliseHeard(text: string): string {
   return text
-    .replace(/\b(?:no va|nover|novah|novak|noba|nava|nolva)\b/gi, 'nova')
+    .replace(/\b(?:no va|nover|novah|novak|noba|nava|nolva|noah|novia|nofa|nuova|nova's)\b/gi, 'nova')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -126,7 +126,7 @@ export function parseCommand(raw: string): NovaCommand {
   if (trip && /\b(pause|hold)\b/.test(t)) return { type: 'pauseTrip' };
   if (trip && /\b(resume|continue|unpause)\b/.test(t)) return { type: 'resumeTrip' };
   const spec = parseTestSpec(t);
-  if (spec || /\b(test|launch|arm)\b/.test(t)) return { type: 'test', spec };
+  if (spec || /\b(test|launch|arm)\b/.test(t)) return { type: 'test', spec, current: !spec && /\b(arm it|arm the test|this test|current|selected|same test|again)\b/.test(t) };
   if (trip && /\b(start|begin|new|go|let'?s)\b/.test(t)) return { type: 'startTrip' };
   if (/^(pause)$/.test(t)) return { type: 'pauseTrip' };
   if (/^(resume)$/.test(t)) return { type: 'resumeTrip' };

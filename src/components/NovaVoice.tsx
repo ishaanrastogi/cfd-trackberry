@@ -11,13 +11,14 @@ import { NovaEars, listenSupported, type EarState } from '../services/novaListen
 import { novaLines, novaSay, novaStop, novaSpeaking, unlockNova } from '../services/nova';
 import { beep, vibrate } from '../services/alerts';
 import { BUILT_IN_TESTS } from '../utils/performance';
-import { findTest, parseCommand, spokenTestName, testFromSpec, type NovaCommand } from '../utils/novaCommands';
+import { findTest, parseCommand, parseTestSpec, spokenTestName, testFromSpec, type NovaCommand } from '../utils/novaCommands';
 import { uid } from '../utils/id';
 import { toast } from './ui';
 
 /* ---- Tiny store so the mic button(s) can show what Nova's ears are doing ---- */
 let earState: EarState = 'off';
 let ears: NovaEars | null = null;
+let lastTap = 0;
 const subs = new Set<() => void>();
 const setEarState = (s: EarState) => { earState = s; subs.forEach((f) => f()); };
 const useEarState = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => earState, () => earState);
@@ -43,11 +44,21 @@ export function NovaVoice() {
     if (!on) return;
     const say = (text: string) => novaSay(text, 'alert', true);
     const e = new NovaEars({
-      onState: (st) => { setEarState(st); if (st === 'blocked') say(novaLines.micBlocked()); },
+      onState: setEarState,
       onHeard: (t) => toast(`🎙 “${t}”`),
+      onProblem: (code) => {
+        if (code === 'not-allowed' || code === 'service-not-allowed') { if (Date.now() - lastTap < 1500) toast('Nova can’t use the microphone. Allow it for this site in your browser settings.'); return; }
+        if (code === 'network') toast('Nova needs internet to understand speech on this phone.');
+        else if (code === 'audio-capture') toast('No microphone found, or another app is using it.');
+      },
       onWake: () => { vibrate(30); say(novaLines.listening()); },
-      onCommand: (text) => { void run(parseCommand(text)); },
+      onCommand: (text) => {
+        // Answer to "Which test?": a bare "20 to 80" counts as a test.
+        if (askedTest) { askedTest = false; const spec = parseTestSpec(text); if (spec) { void run({ type: 'test', spec }); return; } }
+        void run(parseCommand(text));
+      },
     });
+    let askedTest = false;
     ears = e;
 
     async function run(c: NovaCommand) {
@@ -78,6 +89,13 @@ export function NovaVoice() {
           return;
         case 'test': {
           let testId: string | null = null;
+          if (!c.spec && !c.current) {
+            // Never guess: ask which test instead of arming whatever is selected.
+            askedTest = true;
+            say(novaLines.whichTestToRun());
+            e.expectReply(9000);
+            return;
+          }
           if (c.spec) {
             const custom = await db.testDefinitions.toArray();
             const found = findTest(c.spec, [...BUILT_IN_TESTS, ...custom]);
@@ -129,36 +147,56 @@ export function NovaVoice() {
   }, [on]);
 
   useEffect(() => { if (ears) ears.lang = listenLang(s.novaListenLang); }, [on, s.novaListenLang]);
-  // Turning the wake word off stops listening straight away. Turning it on waits for a tap (iPhone rule).
-  useEffect(() => { if (ears && !s.novaWakeWord) ears.stopWake(); }, [on, s.novaWakeWord]);
+  // Talk-back on: listen for "Hey NOVA" all the time the app is open. Phones that need a tap to start the
+  // mic (iPhone) or that stopped listening get restarted on the next tap anywhere in the app.
+  useEffect(() => {
+    const e = ears;
+    if (!e) return;
+    if (!s.novaWakeWord) { e.stopAll(); return; }
+    e.startWake();
+    const retry = () => { lastTap = Date.now(); if (ears && ctx.current.s.novaWakeWord && ears.current !== 'wake') ears.startWake(); };
+    const evs = ['touchend', 'click'] as const;
+    evs.forEach((n) => window.addEventListener(n, retry, { capture: true, passive: true }));
+    const vis = () => { if (document.visibilityState === 'visible' && ears && ctx.current.s.novaWakeWord) ears.startWake(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { evs.forEach((n) => window.removeEventListener(n, retry, true)); document.removeEventListener('visibilitychange', vis); };
+  }, [on, s.novaWakeWord]);
 
   return null;
 }
 
-/** The talk button: small round mic. Tap = Nova listens for one command (and starts wake listening if on). */
+/** Talk-back switch: tap to turn Nova's listening on or off. While on, say "Hey / Hello / Hi / Yo NOVA". */
 export function NovaMicButton({ className = '' }: { className?: string }) {
-  const { settings: s } = useSettings();
+  const { settings: s, update } = useSettings();
   const state = useEarState();
   if (!s.novaVoiceCommands || !listenSupported()) return null;
+  const on = s.novaWakeWord;
   const tap = () => {
+    lastTap = Date.now();
     unlockNova();
     if (novaSpeaking()) novaStop();
-    const e = ears;
-    if (!e) return;
-    if (state === 'blocked') { toast('Microphone is blocked. Allow it for this site in your browser settings.'); return; }
-    if (state === 'command') { e.stopAll(); if (s.novaWakeWord) e.startWake(); return; }
-    beep(990, 70, 0.08);
-    if (s.novaWakeWord) e.startWake();
-    e.listenOnce();
+    if (on) {
+      update({ novaWakeWord: false });
+      ears?.stopAll();
+      beep(520, 70, 0.08);
+      toast('Talk-back off');
+    } else {
+      update({ novaWakeWord: true });
+      ears?.startWake(); // inside the tap, so iPhone lets the mic start
+      beep(990, 70, 0.08);
+      toast('Talk-back on. Say “Hey NOVA”, then your command.');
+    }
   };
-  const label = state === 'command' ? 'Nova is listening' : state === 'wake' ? 'Nova is listening for “Hey NOVA”. Tap to talk now' : 'Talk to Nova';
+  const listening = on && state === 'wake';
+  const label = !on ? 'Talk-back off. Tap to turn on' : listening ? 'Listening for “Hey NOVA”. Tap to turn off' : 'Talk-back on, waiting for the mic. Tap to turn off';
   return (
-    <button className={`nova-mic ${state} ${className}`} onClick={tap} aria-label={label} title={label}>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <button className={`nova-mic ${on ? (listening ? 'wake' : 'pending') : 'off'} ${className}`} onClick={tap} aria-pressed={on} aria-label={label} title={label}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0" /><path d="M12 18v3" />
+        {!on && <path d="M4 4l16 16" />}
       </svg>
-      {state === 'command' && <span className="nova-mic-label">Listening…</span>}
-      {state === 'wake' && <span className="nova-mic-dot" />}
+      <span className="nova-mic-label">{on ? 'ON' : 'OFF'}</span>
+      {listening && <span className="nova-mic-dot" />}
     </button>
   );
 }
