@@ -2,6 +2,8 @@ import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
 import { LogoMark, Wordmark, APP_NAME, APP_TAGLINE } from './Logo';
 import { IconFlag, IconHistory, IconLive, IconSettings, IconTimer, IconWifiOff } from './Icons';
 import { GpsStatusPill } from './GpsStatus';
+import { NovaMicButton, NovaVoice } from './NovaVoice';
+import { NOVA_VOICE } from '../services/config';
 import { useOnline } from '../hooks/misc';
 import { ToastHost } from './ui';
 import { UpdatePrompt } from './UpdatePrompt';
@@ -25,8 +27,12 @@ export function Layout() {
           <LogoMark size={34} />
           <Wordmark />
         </Link>
-        <GpsStatusPill />
+        <div className="row" style={{ gap: 8 }}>
+          {NOVA_VOICE && <NovaMicButton />}
+          <GpsStatusPill />
+        </div>
       </header>
+      {NOVA_VOICE && <><NovaVoice /><div className="nova-mic-landscape"><NovaMicButton /></div></>}
       {!online && (
         <div className="offline-pill"><span className="chip amber"><IconWifiOff width={12} height={12} /> Offline · maps and traffic need internet</span></div>
       )}

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '../hooks/settings';
 import { Banner, Switch } from './ui';
-import { getVoices, novaLines, novaSay, novaSupported, setNovaConfig, speedLine, DEFAULT_SPEED_THRESHOLDS_KMH } from '../services/nova';
+import { getVoices, novaLines, novaSay, novaSupported, personaLang, PERSONAS, setNovaConfig, speedLine, DEFAULT_SPEED_THRESHOLDS_KMH } from '../services/nova';
+import { NOVA_VOICE } from '../services/config';
+import { listenSupported } from '../services/novaListen';
+import type { NovaPersona } from '../types';
 import { KMH_TO_MPH } from '../utils/units';
 
 export function NovaSettings() {
@@ -17,10 +20,18 @@ export function NovaSettings() {
   }, []);
   const thresholds = [...s.novaThresholdsKmh].sort((a, b) => a - b);
   const test = () => {
-    setNovaConfig({ enabled: true, address: s.novaAddress, voiceURI: s.novaVoiceURI, rate: s.novaRate, pitch: s.novaPitch, volume: s.novaVolume });
+    setNovaConfig({ enabled: true, address: s.novaAddress, voiceURI: s.novaVoiceURI, rate: s.novaRate, pitch: s.novaPitch, volume: s.novaVolume, persona: s.novaPersona ?? 'engineer' });
     const t = thresholds[0] ?? 50;
     const v = s.speedUnit === 'mph' ? Math.round(t * KMH_TO_MPH) : t;
     novaSay(`${novaLines.hello()} ${speedLine(v, s.speedUnit === 'mph' ? 'miles per hour' : 'kilometres per hour', t)}`, 'alert', true);
+  };
+  const persona: NovaPersona = NOVA_VOICE ? s.novaPersona ?? 'engineer' : 'engineer';
+  const accent = personaLang(persona).toLowerCase();
+  const shownVoices = NOVA_VOICE ? voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(accent)) : voices;
+  const choose = (p: NovaPersona) => {
+    update({ novaPersona: p, novaVoiceURI: '' });
+    setNovaConfig({ enabled: true, address: s.novaAddress, voiceURI: '', rate: s.novaRate, pitch: s.novaPitch, volume: s.novaVolume, persona: p });
+    novaSay(novaLines.hello(), 'alert', true);
   };
   const row = (t: string, d: string, checked: boolean, k: keyof typeof s) => (
     <div className="setting-row"><div className="grow"><div className="t">{t}</div><div className="d">{d}</div></div><Switch checked={checked} onChange={(v) => update({ [k]: v })} label={t} /></div>
@@ -29,8 +40,33 @@ export function NovaSettings() {
     <div className="card">
       <div className="row-between"><div className="card-title" style={{ margin: 0 }}>Nova voice co-pilot</div><span className="chip red">NOVA</span></div>
       {!novaSupported() && <div style={{ marginTop: 10 }}><Banner kind="warn">This browser has no speech synthesis, so Nova cannot speak here.</Banner></div>}
-      <p className="tiny dim" style={{ margin: '8px 0 4px', lineHeight: 1.5 }}>Nova is your race engineer on the telemetry desk: warm, calm and clear. She speaks alerts so you never need to look at the phone: speed thresholds, GPS loss, trip start/end summaries and performance call-outs. Uses your device's built-in voices and works offline.</p>
+      <p className="tiny dim" style={{ margin: '8px 0 4px', lineHeight: 1.5 }}>{NOVA_VOICE ? 'Pick a character below. ' : 'Nova is your race engineer on the telemetry desk: warm, calm and clear. '}She speaks alerts so you never need to look at the phone: speed thresholds, GPS loss, trip start/end summaries and performance call-outs. Uses your device's built-in voices and works offline.</p>
+      {NOVA_VOICE && (
+        <div style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
+          <div className="label tiny upper muted" style={{ marginBottom: 8, fontWeight: 700 }}>Nova's character</div>
+          <div className="col" style={{ gap: 6 }}>
+            {PERSONAS.map((p) => (
+              <button key={p.id} className={`persona-opt ${persona === p.id ? 'on' : ''}`} onClick={() => choose(p.id)} aria-pressed={persona === p.id}>
+                <span className="t">{p.name} <span className="tiny dim">· {p.accent}</span></span>
+                <span className="tiny dim">{p.about}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {row('Nova voice', 'Master switch for all spoken alerts.', s.novaEnabled, 'novaEnabled')}
+      {NOVA_VOICE && <>
+        {row('Talk to Nova', 'Shows the mic button at the top. Tap it and say a command, e.g. "start a test 0 to 100".', s.novaVoiceCommands, 'novaVoiceCommands')}
+        {s.novaVoiceCommands && row('Wake words', 'Hands-free "Hey / Hello / Hi / Yo NOVA" while the app is open and the screen is on. Tap the mic once to start listening.', s.novaWakeWord, 'novaWakeWord')}
+        {s.novaVoiceCommands && (
+          <div className="setting-row"><div className="grow"><div className="t">Your accent</div><div className="d">Helps Nova understand you.</div></div>
+            <select className="select" style={{ width: 150 }} value={s.novaListenLang} onChange={(e) => update({ novaListenLang: e.target.value })}>
+              <option value="">Automatic</option><option value="en-US">US English</option><option value="en-GB">British English</option><option value="en-IN">Indian English</option><option value="en-AU">Australian English</option>
+            </select>
+          </div>
+        )}
+        {s.novaVoiceCommands && !listenSupported() && <div style={{ margin: '8px 0' }}><Banner kind="warn">This browser can't do speech recognition, so Nova can't hear you here. Try Safari on iPhone or Chrome on Android.</Banner></div>}
+      </>}
       {row('Speed alerts', 'Speak when you cross each threshold below (re-arms after slowing 5 km/h below it).', s.novaSpeedAlerts, 'novaSpeedAlerts')}
       <div style={{ padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
         <div className="label tiny upper muted" style={{ marginBottom: 8, fontWeight: 700 }}>Speed thresholds (km/h)</div>
@@ -53,8 +89,8 @@ export function NovaSettings() {
         <div className="field"><label>Your name (optional)</label><input className="input" value={s.novaAddress} onChange={(e) => update({ novaAddress: e.target.value })} placeholder="e.g. Ishaan" /></div>
         <div className="field"><label>Voice</label>
           <select className="select" value={s.novaVoiceURI} onChange={(e) => update({ novaVoiceURI: e.target.value })}>
-            <option value="">Auto (warm, energetic female voice)</option>
-            {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
+            <option value="">{NOVA_VOICE ? `Auto (female, ${persona === 'charming' ? 'British' : 'US'} accent)` : 'Auto (warm, energetic female voice)'}</option>
+            {shownVoices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
           </select>
         </div>
         <div className="field"><label>Rate {s.novaRate.toFixed(2)}×</label><input type="range" min={0.7} max={1.5} step={0.05} value={s.novaRate} onChange={(e) => update({ novaRate: Number(e.target.value) })} /></div>

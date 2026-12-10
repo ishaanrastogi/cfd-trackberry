@@ -33,6 +33,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   novaEnabled: true,
   novaAddress: '',
   novaPersona: 'engineer',
+  novaVoiceCommands: true,
+  novaWakeWord: false,
+  novaListenLang: '',
   novaVoiceURI: '',
   novaRate: 1.05,
   novaPitch: 1.0,
@@ -54,7 +57,7 @@ function normalise(s: AppSettings): AppSettings {
   // v2: the old 25 m default rejected most iPhone fixes indoors / in cities; 50 m is the new default.
   const accuracyThresholdM = s.accuracyThresholdM === 25 ? 50 : s.accuracyThresholdM;
   // v3: Nova became a calm race engineer: drop the old "sir" address and the bright pitch, once.
-  const nova = s.novaPersona === 'engineer' ? {} : {
+  const nova = s.novaPersona && ['engineer', 'flirty', 'charming'].includes(s.novaPersona) ? {} : {
     novaPersona: 'engineer' as const,
     novaAddress: s.novaAddress === 'sir' ? '' : s.novaAddress,
     novaPitch: s.novaPitch === 1.2 ? 1.0 : s.novaPitch,

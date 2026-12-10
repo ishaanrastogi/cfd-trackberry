@@ -31,3 +31,10 @@ export const ADVANCED_TIMING = true;
  * Rollback: set to false (button disappears, nothing else changes), or use branch `rollback/before-recalibrate`.
  */
 export const SHOW_RECALIBRATE = true;
+
+/**
+ * Nova voice: talk to Nova (mic button + "Hey / Hello / Hi / Yo NOVA" wake words), voice commands for trips
+ * and tests, and the three Nova characters. Rollback: set to false (Nova goes back to the race engineer
+ * with spoken alerts only), or use branch `rollback/before-nova-voice`.
+ */
+export const NOVA_VOICE = true;

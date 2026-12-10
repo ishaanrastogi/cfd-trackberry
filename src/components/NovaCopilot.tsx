@@ -24,8 +24,8 @@ export function NovaCopilot() {
 
   useEffect(() => { installNovaUnlock(); }, []);
   useEffect(() => {
-    setNovaConfig({ enabled: s.novaEnabled, address: s.novaAddress, voiceURI: s.novaVoiceURI, rate: s.novaRate, pitch: s.novaPitch, volume: s.novaVolume });
-  }, [s.novaEnabled, s.novaAddress, s.novaVoiceURI, s.novaRate, s.novaPitch, s.novaVolume]);
+    setNovaConfig({ enabled: s.novaEnabled, address: s.novaAddress, voiceURI: s.novaVoiceURI, rate: s.novaRate, pitch: s.novaPitch, volume: s.novaVolume, persona: s.novaPersona ?? 'engineer' });
+  }, [s.novaEnabled, s.novaAddress, s.novaVoiceURI, s.novaRate, s.novaPitch, s.novaVolume, s.novaPersona]);
   useEffect(() => { tracker.current.setThresholds(s.novaThresholdsKmh); }, [s.novaThresholdsKmh]);
 
   // Speed threshold call-outs (filtered speed, with hysteresis inside the tracker).

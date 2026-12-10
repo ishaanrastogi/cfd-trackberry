@@ -17,7 +17,8 @@ import { useFusion } from '../hooks/fusion';
 import { FusionBadge } from '../components/FusionBadge';
 import { refineRunWithSensors } from '../utils/fusionRun';
 import { packImu, retimeRun, timingNote } from '../utils/fusedRun';
-import { ADVANCED_TIMING, SHOW_RECALIBRATE } from '../services/config';
+import { ADVANCED_TIMING, NOVA_VOICE, SHOW_RECALIBRATE } from '../services/config';
+import { novaBus } from '../services/novaBus';
 import { RecalibrateButton } from '../components/RecalibrateButton';
 import type { V3 } from '../utils/fusion';
 import { fmtSpeed } from '../utils/format';
@@ -135,6 +136,36 @@ export default function PerformancePage() {
     setArmed(true);
   };
   const disarm = () => { setArmed(false); setStatus(null); setRunningSince(null); detector.current = null; };
+
+  // Nova voice commands: "Hey NOVA, start a test 0 to 100" / "cancel".
+  const [voiceArm, setVoiceArm] = useState<string | null>(null);
+  const busState = useRef({ armed, manualRunning, disarm });
+  busState.current = { armed, manualRunning, disarm };
+  useEffect(() => {
+    if (!NOVA_VOICE) return;
+    return novaBus.register((c) => {
+      const b = busState.current;
+      if (c.type === 'cancel') {
+        if (!b.armed) return false;
+        b.disarm();
+        novaSay(novaLines.cancelled(), 'alert', true);
+        return true;
+      }
+      if (b.armed || b.manualRunning) { novaSay(novaLines.runBusy(), 'alert', true); return true; }
+      setMode('auto');
+      if (c.testId) setTestId(c.testId);
+      setVoiceArm(c.testId || 'current');
+      return true;
+    });
+  }, []);
+  useEffect(() => {
+    if (!voiceArm) return;
+    if (voiceArm !== 'current' && test.id !== voiceArm) return; // wait for the test list / selection to catch up
+    setVoiceArm(null);
+    arm();
+    // Always confirm a voice-armed test out loud, even with performance call-outs off.
+    if (!settings.novaPerfCallouts) novaSay(novaLines.armed(test.name.replace('–', ' to ')), 'alert', true);
+  }, [voiceArm, test.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const manualStart = () => {
     gps.start();

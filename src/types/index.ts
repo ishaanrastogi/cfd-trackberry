@@ -208,6 +208,8 @@ export interface RunQuality {
   derivedSpeedSamples: number;
 }
 
+export type NovaPersona = 'flirty' | 'charming' | 'engineer';
+
 export interface RunResult {
   completed: boolean;
   elapsedS: number | null;
@@ -307,7 +309,14 @@ export interface AppSettings {
   /** GPS + motion sensor fusion for Track mode and launch timing. */
   sensorFusion: boolean;
   /** One-time migration marker for Nova's race-engineer voice defaults. */
-  novaPersona?: 'engineer';
+  /** Nova's character: flirty (US), charming (British, flirty but professional) or race engineer (US). */
+  novaPersona?: NovaPersona;
+  /** Mic button and voice commands. */
+  novaVoiceCommands: boolean;
+  /** Hands-free "Hey NOVA" listening while the app is open. */
+  novaWakeWord: boolean;
+  /** Speech recognition language ('' = automatic). */
+  novaListenLang: string;
   showGMeter: boolean;
   novaVolume: number;
   novaSpeedAlerts: boolean;
