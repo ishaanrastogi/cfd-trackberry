@@ -5,7 +5,8 @@ import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '../services/maplibreSetup';
 import type { MapStyleId, ResolvedTheme } from '../types';
-import { styleUrl } from '../services/mapStyles';
+import { brightenDarkMap, styleUrl } from '../services/mapStyles';
+import { BETTER_DARK_MODE } from '../services/config';
 import { fetchIncidents, flowTileUrl, incidentTileUrl, isTrafficConfigured, type TrafficConfig, type TrafficIncident, TrafficError } from '../services/traffic';
 
 export interface TrafficStatus {
@@ -61,6 +62,8 @@ export function LiveMap(props: Props) {
   const markerEl = useRef<HTMLDivElement | null>(null);
   const followRef = useRef(follow);
   const [styleReady, setStyleReady] = useState(0);
+  const styleRef = useRef({ id: mapStyle, theme });
+  styleRef.current = { id: mapStyle, theme };
   const statusRef = useRef<TrafficStatus>({ lastSuccess: null, lastAttempt: null, lastError: null, incidents: [], incidentsFetchedAt: null });
   const bustRef = useRef(Date.now());
   followRef.current = follow;
@@ -90,7 +93,7 @@ export function LiveMap(props: Props) {
     }
     mapRef.current = map;
     map.touchZoomRotate.disableRotation();
-    map.on('style.load', () => setStyleReady((n) => n + 1));
+    map.on('style.load', () => { brightenDarkMap(map, styleRef.current.id, styleRef.current.theme); setStyleReady((n) => n + 1); });
     map.on('dragstart', () => { if (followRef.current) onFollowChange(false); });
     map.on('rotate', () => onBearing?.(map.getBearing()));
     map.on('error', (e: maplibregl.ErrorEvent & { sourceId?: string }) => {
@@ -138,6 +141,7 @@ export function LiveMap(props: Props) {
     for (const [id, prop] of [['hct-acc-fill', 'fill-color'], ['hct-acc-line', 'line-color'], ['hct-route-glow', 'line-color'], ['hct-route', 'line-color']] as const) {
       if (map.getLayer(id)) map.setPaintProperty(id, prop, ink(theme));
     }
+    if (map.getLayer('hct-route-casing')) map.setPaintProperty('hct-route-casing', 'line-color', theme === 'light' ? '#ffffff' : '#000000');
   }, [theme, styleReady]);
 
   // ---- (Re)install our layers whenever a style finished loading ----
@@ -152,6 +156,8 @@ export function LiveMap(props: Props) {
     }
     if (!map.getSource(ROUTE_SRC)) {
       map.addSource(ROUTE_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      // Dark outline under the route so it stands out on the brighter dark map.
+      if (BETTER_DARK_MODE) map.addLayer({ id: 'hct-route-casing', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': theme === 'light' ? '#ffffff' : '#000000', 'line-width': 8, 'line-opacity': 0.75 } });
       map.addLayer({ id: 'hct-route-glow', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ink(theme), 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } });
       map.addLayer({ id: 'hct-route', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ink(theme), 'line-width': 4 } });
     }

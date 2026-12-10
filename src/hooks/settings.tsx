@@ -1,3 +1,4 @@
+import { BETTER_DARK_MODE } from '../services/config';
 import { safeLocal } from '../utils/safeStorage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppSettings, ResolvedTheme } from '../types';
@@ -104,6 +105,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const resolvedTheme: ResolvedTheme = settings.theme === 'system' ? (systemLight ? 'light' : 'dark') : settings.theme;
   useEffect(() => {
     document.documentElement.dataset.theme = resolvedTheme;
+    document.documentElement.classList.toggle('dm2', BETTER_DARK_MODE);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', resolvedTheme === 'light' ? '#f1f1f2' : '#0a0a0b');
   }, [resolvedTheme]);

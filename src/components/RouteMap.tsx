@@ -5,7 +5,7 @@ import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '../services/maplibreSetup';
 import { useSettings } from '../hooks/settings';
-import { styleUrl } from '../services/mapStyles';
+import { styleUrl, brightenDarkMap } from '../services/mapStyles';
 
 export interface RoutePoint { lat: number; lon: number; speed: number; segment?: number }
 
@@ -41,6 +41,7 @@ export function RouteMap({ points, height = 260, gate, finish, legend, onTilesEr
     const maxV = Math.max(1, ...points.map((p) => p.speed));
     const minV = gate ? Math.min(...points.map((p) => p.speed)) : 0;
     const span = Math.max(0.5, maxV - minV);
+    map.on('style.load', () => brightenDarkMap(map, settings.mapStyle, resolvedTheme));
     map.on('load', () => {
       const features: GeoJSON.Feature[] = [];
       for (let i = 1; i < points.length; i++) {

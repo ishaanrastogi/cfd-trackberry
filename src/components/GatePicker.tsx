@@ -6,7 +6,7 @@ import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '../services/maplibreSetup';
 import { useSettings } from '../hooks/settings';
-import { styleUrl } from '../services/mapStyles';
+import { styleUrl, brightenDarkMap } from '../services/mapStyles';
 import { gateFromEdges } from '../utils/laps';
 import { gateEnds } from './RouteMap';
 import { Segmented } from './ui';
@@ -38,6 +38,8 @@ export function GatePicker({ initial, here, onSave, onClose }: {
   const [target, setTarget] = useState<Target>('start');
   const [pending, setPending] = useState<Pt | null>(null);
   const [style, setStyle] = useState<MapStyleId>(maptilerKey ? 'satellite' : settings.mapStyle === 'satellite' ? 'auto' : settings.mapStyle);
+  const styleRef = useRef({ id: style, theme: resolvedTheme });
+  styleRef.current = { id: style, theme: resolvedTheme };
   const [ready, setReady] = useState(0);
   const [err, setErr] = useState<string | null>(null);
 
@@ -65,7 +67,7 @@ export function GatePicker({ initial, here, onSave, onClose }: {
     }
     mapRef.current = map;
     map.touchZoomRotate.disableRotation();
-    map.on('style.load', () => setReady((n) => n + 1));
+    map.on('style.load', () => { brightenDarkMap(map, styleRef.current.id, styleRef.current.theme); setReady((n) => n + 1); });
     map.on('error', (e: maplibregl.ErrorEvent & { sourceId?: string }) => { if (!e.sourceId) setErr('Map could not load. Check your connection.'); });
     map.on('click', (e) => {
       const p = { lat: e.lngLat.lat, lon: e.lngLat.lng };

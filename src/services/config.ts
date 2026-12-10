@@ -51,3 +51,10 @@ export const GPS_LOST_DELAY_S = 3;
  * Rollback: set to false, or use branch `rollback/before-music-gps`.
  */
 export const MUSIC_FRIENDLY_AUDIO = true;
+
+/**
+ * Better dark mode: map buttons that stand out on any map, lighter cards and borders, brighter small text,
+ * white small buttons, a clearer dark map, and an outlined route line. Light mode is unchanged.
+ * Rollback: set to false, or use branch `rollback/before-dark-mode`.
+ */
+export const BETTER_DARK_MODE = true;

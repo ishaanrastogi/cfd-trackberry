@@ -605,3 +605,40 @@ button.fusion-pill { cursor: pointer; border: 1px solid var(--line-strong, var(-
 .persona-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-3); color: var(--text); cursor: pointer; }
 .persona-opt .t { font-weight: 700; font-size: 14px; }
 .persona-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+
+/* ---------- Better dark mode (html.dm2, BETTER_DARK_MODE) ---------- */
+:root.dm2[data-theme='dark'] {
+  --surface: #18191c;
+  --surface-2: #1f2024;
+  --surface-3: #2b2c31;
+  --line: #34353b;
+  --line-strong: #4a4c53;
+  --muted: #c0c3ca;
+  --dim: #8e9198;
+  --overlay: rgba(22, 23, 26, 0.9);
+}
+/* Secondary buttons: clear edge and a touch lighter. */
+:root.dm2[data-theme='dark'] .btn:not(.btn-primary):not(.btn-recal):not(.btn-danger):not(.btn-ghost) { background: #2f3036; border-color: #5a5c64; }
+:root.dm2[data-theme='dark'] .btn-ghost { border-color: #4a4c53; }
+:root.dm2[data-theme='dark'] .segmented { border-color: #3a3b41; }
+/* Map buttons: light glass with a bright edge, readable on any map. */
+:root.dm2[data-theme='dark'] .map-overlay-tl .icon-btn,
+:root.dm2[data-theme='dark'] .map-overlay-tr .icon-btn,
+:root.dm2[data-theme='dark'] .map-overlay-br .icon-btn,
+:root.dm2[data-theme='dark'] .picker-top .icon-btn {
+  background: rgba(72, 74, 82, 0.82); border: 1.5px solid rgba(255, 255, 255, 0.55); color: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+:root.dm2[data-theme='dark'] .map-overlay-tl .icon-btn.on,
+:root.dm2[data-theme='dark'] .map-overlay-tr .icon-btn.on,
+:root.dm2[data-theme='dark'] .map-overlay-br .icon-btn.on { background: #fff; color: #0a0a0b; border-color: #fff; }
+/* Small black buttons become white in dark mode (same look as light mode, readable). */
+:root.dm2[data-theme='dark'] .btn-recal { background: #fff; color: #0a0a0b; border-color: #fff; }
+:root.dm2[data-theme='dark'] .nova-mic.wake,
+:root.dm2[data-theme='dark'] .nova-mic.pending { background: #fff; color: #0a0a0b; border-color: #fff; }
+:root.dm2[data-theme='dark'] .nova-mic.off { background: #2f3036; border-color: #5a5c64; color: #d9dbe0; }
+:root.dm2[data-theme='dark'] .status-pill { border-color: #4a4c53; }
+/* Car marker: white with a dark outline and glow so it pops on the map. */
+:root.dm2[data-theme='dark'] .veh-marker .arrow { filter: drop-shadow(0 0 2px #000) drop-shadow(0 2px 6px rgba(0,0,0,.7)); }
+:root.dm2[data-theme='dark'] .veh-marker .arrow path { fill: #fff; stroke: #000; }
+:root.dm2[data-theme='dark'] .veh-marker .puck { background: #fff; border-color: #000; box-shadow: 0 0 0 6px rgba(255,255,255,.18), 0 0 6px #000; }
