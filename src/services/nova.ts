@@ -11,6 +11,7 @@
  */
 import { unlockAudio } from './alerts';
 import { NOVA_VOICE } from './config';
+import { afterSpeech, beforeSpeech } from './audioFocus';
 import type { NovaPersona } from '../types';
 
 export interface NovaConfig {
@@ -123,12 +124,18 @@ export function novaSay(text: string, priority: NovaPriority = 'info', force = f
   u.pitch = config.pitch;
   u.volume = config.volume;
   let ended = false;
-  const done = () => { if (ended) return; ended = true; if (!novaSpeaking()) emitSpeaking(false); onEnd?.(); };
+  const done = () => {
+    if (ended) return;
+    ended = true;
+    if (!novaSpeaking()) { emitSpeaking(false); afterSpeech(); }
+    onEnd?.();
+  };
   u.onend = done;
   u.onerror = done;
   // Some browsers never fire onend: fall back to an estimate.
   window.setTimeout(done, 1500 + text.length * 90);
   emitSpeaking(true);
+  beforeSpeech();
   synth.speak(u);
   lastSpokenAt = Date.now();
   return true;

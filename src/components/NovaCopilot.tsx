@@ -5,6 +5,7 @@ import { useTripRecorder } from '../hooks/tripRecorder';
 import { useActiveVehicle } from '../hooks/misc';
 import { installNovaUnlock, novaLines, novaSay, setNovaConfig, speedLine, SpeedAlertTracker, spokenDistance, spokenDuration } from '../services/nova';
 import { msToKmh, KMH_TO_MPH } from '../utils/units';
+import { GPS_LOST_DELAY_S } from '../services/config';
 import { vehicleTitle } from '../utils/vehicleSummary';
 
 /** Headless component: listens to GPS, trips and settings and lets Nova speak. */
@@ -17,6 +18,8 @@ export function NovaCopilot() {
   const prevStatus = useRef(status);
   const prevRec = useRef(rec.state);
   const lostAt = useRef<number | null>(null);
+  const lostTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (lostTimer.current) window.clearTimeout(lostTimer.current); }, []);
   const statsRef = useRef(rec.stats);
   statsRef.current = rec.stats;
   const sRef = useRef(s);
@@ -45,8 +48,20 @@ export function NovaCopilot() {
     const prev = prevStatus.current;
     prevStatus.current = status;
     if (!s.novaEnabled || !s.novaGpsAlerts) return;
-    if (status === 'lost' && prev === 'active') { lostAt.current = Date.now(); novaSay(novaLines.gpsLost(), 'alert'); }
-    if (status === 'active' && prev === 'lost' && lostAt.current) { lostAt.current = null; novaSay(novaLines.gpsBack()); }
+    // GPS often drops for a second or two: only speak if it is still lost after GPS_LOST_DELAY_S,
+    // and only say "back" if we said "lost".
+    if (status === 'lost' && prev === 'active') {
+      if (lostTimer.current) window.clearTimeout(lostTimer.current);
+      lostTimer.current = window.setTimeout(() => {
+        lostTimer.current = null;
+        lostAt.current = Date.now();
+        novaSay(novaLines.gpsLost(), 'alert');
+      }, GPS_LOST_DELAY_S * 1000);
+    }
+    if (status === 'active' && prev === 'lost') {
+      if (lostTimer.current) { window.clearTimeout(lostTimer.current); lostTimer.current = null; }
+      if (lostAt.current) { lostAt.current = null; novaSay(novaLines.gpsBack()); }
+    }
   }, [status, s.novaEnabled, s.novaGpsAlerts]);
 
   // Trip announcements.

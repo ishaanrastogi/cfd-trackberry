@@ -6,6 +6,7 @@
  * so wake listening restarts itself. Nothing runs in the background or with the screen locked.
  */
 import { novaSpeaking, onNovaSpeaking } from './nova';
+import { setMicOpen } from './audioFocus';
 import { splitWake } from '../utils/novaCommands';
 
 /* Minimal typings: the Web Speech API is not in TypeScript's DOM lib everywhere. */
@@ -66,7 +67,7 @@ export class NovaEars {
   get current(): EarState { return this.state; }
   get wakeOn() { return this.wakeWanted; }
 
-  private setState(s: EarState) { if (s !== this.state) { this.state = s; this.h.onState(s); } }
+  private setState(s: EarState) { if (s !== this.state) { this.state = s; setMicOpen(s === 'wake' || s === 'command'); this.h.onState(s); } }
 
   private kill() {
     const r = this.rec;
@@ -129,6 +130,7 @@ export class NovaEars {
     this.quickEnds = 0;
     this.speakingPaused = false;
     if (this.state === 'blocked') this.state = 'off';
+    setMicOpen(true); // before the mic starts, so the iPhone audio session allows recording
     if (this.mode === 'off') this.runWake();
     if (this.state !== 'command' && this.wakeWanted) this.setState('wake');
   }

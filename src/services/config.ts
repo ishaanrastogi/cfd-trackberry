@@ -38,3 +38,16 @@ export const SHOW_RECALIBRATE = true;
  * with spoken alerts only), or use branch `rollback/before-nova-voice`.
  */
 export const NOVA_VOICE = true;
+
+/**
+ * Nova waits this long after GPS drops before saying it's lost (it often comes back within a second or two).
+ * Rollback: set to 0 (speak straight away), or use branch `rollback/before-music-gps`.
+ */
+export const GPS_LOST_DELAY_S = 3;
+
+/**
+ * Music-friendly audio: Nova's voice is marked as a short interruption (iPhone audio session), beeps mix with
+ * music instead of stopping it, and the app releases audio between sounds, so music can come back after Nova.
+ * Rollback: set to false, or use branch `rollback/before-music-gps`.
+ */
+export const MUSIC_FRIENDLY_AUDIO = true;

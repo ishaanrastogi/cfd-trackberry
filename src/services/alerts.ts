@@ -1,5 +1,14 @@
+import { MUSIC_FRIENDLY_AUDIO } from './config';
 // Sound and vibration feedback (used for performance test events). Respects user settings.
 let ctx: AudioContext | null = null;
+let idleTimer: number | null = null;
+
+/** Release the audio hardware shortly after the last sound so the phone can give music back. */
+function releaseSoon(ms: number) {
+  if (!MUSIC_FRIENDLY_AUDIO || !ctx) return;
+  if (idleTimer) window.clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(() => { idleTimer = null; if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => undefined); }, ms);
+}
 
 function audioCtor(): typeof AudioContext | undefined {
   return window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -17,6 +26,7 @@ export function unlockAudio(): void {
     src.buffer = buf;
     src.connect(ctx.destination);
     src.start(0);
+    releaseSoon(300);
   } catch {
     /* ignore */
   }
@@ -39,6 +49,7 @@ export function beep(freq = 880, durationMs = 120, volume = 0.15): void {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationMs / 1000);
     osc.start(now);
     osc.stop(now + durationMs / 1000 + 0.02);
+    releaseSoon(durationMs + 400);
   } catch {
     /* audio not available */
   }
