@@ -17,6 +17,7 @@ import { SMOOTHING_LABEL, SMOOTHING_TAU } from '../utils/filters';
 import type { MapStyleId, SmoothingMode, ThemeMode } from '../types';
 import { Footer } from '../components/Layout';
 import { NovaSettings } from '../components/NovaSettings';
+import { useOfflineState } from '../services/offlineReady';
 
 function Row({ t, d, children }: { t: string; d?: string; children: React.ReactNode }) {
   return <div className="setting-row"><div className="grow"><div className="t">{t}</div>{d && <div className="d">{d}</div>}</div>{children}</div>;
@@ -25,6 +26,7 @@ function Row({ t, d, children }: { t: string; d?: string; children: React.ReactN
 export default function SettingsPage() {
   const { settings: s, update, reset, maptilerKey } = useSettings();
   const install = useInstallPrompt();
+  const offline = useOfflineState();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
@@ -162,10 +164,17 @@ export default function SettingsPage() {
 
       <div className="card">
         <div className="card-title">Install app</div>
+        <p className="small" style={{ marginTop: 0 }}>
+          <b>Works offline: </b>
+          {offline === 'ready' ? <>Ready. You can turn off mobile data and still open the app, time laps and run tests. Nova still calls out speeds and lap times. Maps, traffic and "Hey Nova" voice commands need internet.</>
+            : offline === 'saving' ? <span className="muted">Saving the app to this phone… keep the internet on for a few seconds, then come back here.</span>
+            : <span className="muted">Not available in this browser (private browsing turns it off).</span>}
+        </p>
+        {install.isIos && !install.installed && <p className="small muted">On iPhone, Add to Home Screen is the most reliable way to use it offline: Safari can clear a website's saved files if you don't open it for a while.</p>}
         {install.installed ? <p className="small muted">Installed — running as an app.</p>
           : install.canPrompt ? <button className="btn btn-primary btn-block" onClick={() => void install.prompt()}>Install CFD TRACKBERRY</button>
           : install.isIos ? <p className="small muted">On iPhone/iPad: open in Safari, tap Share, then “Add to Home Screen”.</p>
-          : <p className="small muted">Use your browser menu’s “Install app” / “Add to Home screen”. After installation the interface loads offline.</p>}
+          : <p className="small muted">Use your browser menu’s “Install app” / “Add to Home screen”. After installation it opens from the home screen even with no internet.</p>}
       </div>
 
       <details className="more">

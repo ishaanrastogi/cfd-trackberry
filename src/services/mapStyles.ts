@@ -41,6 +41,18 @@ export function styleUrl(id: MapStyleId, maptilerKey: string, theme: ResolvedThe
   }
 }
 
+/**
+ * Plain map with no tiles, used when there is no internet and the street map can't load.
+ * The route line, accuracy circle and car marker still draw on it, so you can see where you drove.
+ */
+export function offlineStyle(theme: ResolvedTheme = 'dark'): StyleSpecification {
+  return {
+    version: 8,
+    sources: {},
+    layers: [{ id: 'background', type: 'background', paint: { 'background-color': theme === 'light' ? '#e9eaec' : '#17181b' } }],
+  };
+}
+
 /** Brighter roads, labels and land on the OpenFreeMap dark style, so the map reads clearly at night. */
 const DARK_MAP_PAINT: [string, string, string | number][] = [
   ['background', 'background-color', '#17181b'],

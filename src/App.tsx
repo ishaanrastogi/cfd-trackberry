@@ -14,22 +14,46 @@ import { NovaCopilot } from './components/NovaCopilot';
 function lazyPage<T extends { default: React.ComponentType }>(load: () => Promise<T>) {
   return lazy(() => load().catch((e) => {
     const key = 'dragy.chunkReload';
-    if (!safeSession.getItem(key)) { safeSession.setItem(key, '1'); window.location.reload(); }
+    // Offline, a reload can't fetch anything new: show the error instead of a blank reload.
+    if (navigator.onLine && !safeSession.getItem(key)) { safeSession.setItem(key, '1'); window.location.reload(); }
     throw e;
   }));
 }
 
-const LivePage = lazyPage(() => import('./pages/LivePage'));
-const PerformancePage = lazyPage(() => import('./pages/PerformancePage'));
-const HistoryPage = lazyPage(() => import('./pages/HistoryPage'));
-const TripDetailPage = lazyPage(() => import('./pages/TripDetailPage'));
-const TrackSessionPage = lazyPage(() => import('./pages/TrackSessionPage'));
-const RunDetailPage = lazyPage(() => import('./pages/RunDetailPage'));
-const ComparePage = lazyPage(() => import('./pages/ComparePage'));
-const SettingsPage = lazyPage(() => import('./pages/SettingsPage'));
-const TrafficSettingsPage = lazyPage(() => import('./pages/TrafficSettingsPage'));
-const TrackPage = lazyPage(() => import('./pages/TrackPage'));
-const NotFoundPage = lazyPage(() => import('./pages/NotFoundPage'));
+const loaders = {
+  live: () => import('./pages/LivePage'),
+  performance: () => import('./pages/PerformancePage'),
+  history: () => import('./pages/HistoryPage'),
+  tripDetail: () => import('./pages/TripDetailPage'),
+  trackSession: () => import('./pages/TrackSessionPage'),
+  runDetail: () => import('./pages/RunDetailPage'),
+  compare: () => import('./pages/ComparePage'),
+  settings: () => import('./pages/SettingsPage'),
+  trafficSettings: () => import('./pages/TrafficSettingsPage'),
+  track: () => import('./pages/TrackPage'),
+  notFound: () => import('./pages/NotFoundPage'),
+  exportZip: () => import('./services/exportZip'),
+};
+
+/**
+ * Load every page's code in the background right after start-up, so all tabs keep working
+ * if the signal drops later (not only the page that was open), even before the offline copy is saved.
+ */
+function preloadAllPages() {
+  for (const load of Object.values(loaders)) void load().catch(() => undefined);
+}
+
+const LivePage = lazyPage(loaders.live);
+const PerformancePage = lazyPage(loaders.performance);
+const HistoryPage = lazyPage(loaders.history);
+const TripDetailPage = lazyPage(loaders.tripDetail);
+const TrackSessionPage = lazyPage(loaders.trackSession);
+const RunDetailPage = lazyPage(loaders.runDetail);
+const ComparePage = lazyPage(loaders.compare);
+const SettingsPage = lazyPage(loaders.settings);
+const TrafficSettingsPage = lazyPage(loaders.trafficSettings);
+const TrackPage = lazyPage(loaders.track);
+const NotFoundPage = lazyPage(loaders.notFound);
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -40,8 +64,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
     return (
       <div className="page" style={{ paddingTop: 40 }}>
         <div className="card empty">
-          <h3>Something went wrong</h3>
-          <p>CFD TRACKBERRY hit an unexpected error. Your saved data is safe on this device.</p>
+          {!navigator.onLine && /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(this.state.error.message) ? <>
+            <h3>This page isn't saved yet</h3>
+            <p>There's no internet and this page hasn't been saved on this phone yet. Open the app once with data on, wait a few seconds, and every page will work offline. Your saved data is safe.</p>
+          </> : <>
+            <h3>Something went wrong</h3>
+            <p>CFD TRACKBERRY hit an unexpected error. Your saved data is safe on this device.</p>
+          </>}
           <pre className="tiny dim" style={{ whiteSpace: 'pre-wrap', maxWidth: '100%' }}>{this.state.error.message}</pre>
           <button className="btn btn-primary" onClick={() => { this.setState({ error: null }); window.location.hash = '#/live'; }}>Back to Live</button>
         </div>
@@ -56,7 +85,8 @@ export default function App() {
     // Give the brand splash a moment on screen (it animates in); the plain one stays short.
     const id = window.setTimeout(() => setReady(true), SHOW_TRACKBERRY_SPLASH ? 1400 : 650);
     void requestPersistentStorage();
-    return () => window.clearTimeout(id);
+    const pre = window.setTimeout(preloadAllPages, 1500);
+    return () => { window.clearTimeout(id); window.clearTimeout(pre); };
   }, []);
   return (
     <SettingsProvider>
