@@ -5,7 +5,7 @@ import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '../services/maplibreSetup';
 import type { MapStyleId, ResolvedTheme } from '../types';
-import { brightenDarkMap, styleUrl } from '../services/mapStyles';
+import { brightenDarkMap, offlineStyle, styleUrl } from '../services/mapStyles';
 import { BETTER_DARK_MODE } from '../services/config';
 import { fetchIncidents, flowTileUrl, incidentTileUrl, isTrafficConfigured, type TrafficConfig, type TrafficIncident, TrafficError } from '../services/traffic';
 
@@ -62,8 +62,11 @@ export function LiveMap(props: Props) {
   const markerEl = useRef<HTMLDivElement | null>(null);
   const followRef = useRef(follow);
   const [styleReady, setStyleReady] = useState(0);
-  const styleRef = useRef({ id: mapStyle, theme });
-  styleRef.current = { id: mapStyle, theme };
+  const styleRef = useRef({ id: mapStyle, theme, key: maptilerKey });
+  styleRef.current = { id: mapStyle, theme, key: maptilerKey };
+  // True while the plain no-internet map is showing instead of the street map.
+  const offlineMapRef = useRef(false);
+  const OFFLINE_MSG = 'No internet: street map hidden. Your position and route still show.';
   const statusRef = useRef<TrafficStatus>({ lastSuccess: null, lastAttempt: null, lastError: null, incidents: [], incidentsFetchedAt: null });
   const bustRef = useRef(Date.now());
   followRef.current = follow;
@@ -105,7 +108,14 @@ export function LiveMap(props: Props) {
           : status === 429 ? 'Traffic API rate limit reached.' : 'Traffic tiles failed to load.';
         emit();
       } else if (!sid) {
-        onMapError?.('Map style failed to load. Check your connection.');
+        if (!offlineMapRef.current && !map.isStyleLoaded()) {
+          // The street map couldn't load (no signal): switch to a plain map so the route still draws.
+          offlineMapRef.current = true;
+          map.setStyle(offlineStyle(styleRef.current.theme));
+          onMapError?.(OFFLINE_MSG);
+        } else if (!offlineMapRef.current) {
+          onMapError?.('Map style failed to load. Check your connection.');
+        }
       }
     });
     map.on('sourcedata', (e) => {
@@ -115,7 +125,15 @@ export function LiveMap(props: Props) {
         emit();
       }
     });
-    map.on('load', () => onMapError?.(null));
+    map.on('load', () => { if (!offlineMapRef.current) onMapError?.(null); });
+    // Back online: bring the street map back.
+    const onOnline = () => {
+      if (!offlineMapRef.current) return;
+      offlineMapRef.current = false;
+      map.once('style.load', () => onMapError?.(null));
+      map.setStyle(styleUrl(styleRef.current.id, styleRef.current.key, styleRef.current.theme));
+    };
+    window.addEventListener('online', onOnline);
 
     const el = document.createElement('div');
     el.className = 'veh-marker';
@@ -123,7 +141,7 @@ export function LiveMap(props: Props) {
     markerEl.current = el;
     markerRef.current = new maplibregl.Marker({ element: el, rotationAlignment: 'map' });
 
-    return () => { map.remove(); mapRef.current = null; };
+    return () => { window.removeEventListener('online', onOnline); map.remove(); mapRef.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -131,6 +149,12 @@ export function LiveMap(props: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    if (offlineMapRef.current) {
+      // Keep the plain map while offline; just match its colour to the theme.
+      if (!navigator.onLine) { map.setStyle(offlineStyle(theme)); return; }
+      offlineMapRef.current = false;
+      onMapError?.(null);
+    }
     map.setStyle(styleUrl(mapStyle, maptilerKey, theme));
   }, [mapStyle, maptilerKey, theme]);
 

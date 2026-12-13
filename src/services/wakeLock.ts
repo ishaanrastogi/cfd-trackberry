@@ -5,6 +5,10 @@
  *  - Fallback for browsers without it, and for iPhone Home Screen apps where the API is unreliable:
  *    a tiny silent, muted, looping video, started on the first tap (browsers only allow playback after a tap).
  */
+// Inlined as a data URL (1.5 KB) so it plays with no internet: iPhone Safari can't play a video
+// that the service worker serves from its cache (it needs byte-range replies).
+import keepAwakeSrc from '../assets/keepawake.mp4?inline';
+
 let sentinel: WakeLockSentinel | null = null;
 let started = false;
 let video: HTMLVideoElement | null = null;
@@ -38,7 +42,7 @@ function startVideo() {
     video.muted = true;
     video.loop = true;
     video.title = 'Keep screen on';
-    video.src = `${import.meta.env.BASE_URL}keepawake.mp4`;
+    video.src = keepAwakeSrc;
     Object.assign(video.style, { position: 'fixed', width: '1px', height: '1px', opacity: '0.01', pointerEvents: 'none', left: '0', bottom: '0', zIndex: '-1' });
     document.body.appendChild(video);
   }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useTripRecorder } from '../hooks/tripRecorder';
+import { markOfflineReady } from '../services/offlineReady';
+import { toast } from './ui';
 
 /**
  * Service worker registration. New versions install and take control by themselves
@@ -22,6 +24,11 @@ export function UpdatePrompt() {
       const check = () => { if (navigator.onLine) void reg.update().catch(() => undefined); };
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
       window.setInterval(check, 60 * 60 * 1000);
+    },
+    onOfflineReady() {
+      // First visit: every app file is now saved on the phone.
+      markOfflineReady();
+      toast('Saved for offline. TrackBerry now opens with mobile data off.');
     },
     onRegisterError(e) { console.warn('Service worker registration failed', e); },
   });
