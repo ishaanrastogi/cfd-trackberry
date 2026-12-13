@@ -21,6 +21,8 @@ interface Props {
   position: { lat: number; lon: number; accuracy: number } | null;
   heading: number | null;
   route: [number, number][][];
+  /** Estimated stretches driven while the app was in the background (drawn dashed). */
+  gapLines?: [number, number][][];
   follow: boolean;
   /** 'heading': the map turns so the driving direction points up (while following). */
   orientation: 'north' | 'heading';
@@ -36,6 +38,7 @@ interface Props {
 }
 
 const ROUTE_SRC = 'hct-route';
+const GAP_SRC = 'hct-route-gap';
 const ink = (t: ResolvedTheme) => (t === 'light' ? '#111113' : '#f4f4f5');
 const ACC_SRC = 'hct-accuracy';
 
@@ -55,7 +58,7 @@ function firstSymbolLayer(map: MLMap): string | undefined {
 }
 
 export function LiveMap(props: Props) {
-  const { position, heading, route, follow, orientation, onBearing, onFollowChange, mapStyle, theme, maptilerKey, traffic, onTrafficStatus, onMapError, recenterSignal } = props;
+  const { position, heading, route, gapLines, follow, orientation, onBearing, onFollowChange, mapStyle, theme, maptilerKey, traffic, onTrafficStatus, onMapError, recenterSignal } = props;
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markerRef = useRef<maplibregl.Marker | null>(null);
@@ -162,7 +165,7 @@ export function LiveMap(props: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !styleReady) return;
-    for (const [id, prop] of [['hct-acc-fill', 'fill-color'], ['hct-acc-line', 'line-color'], ['hct-route-glow', 'line-color'], ['hct-route', 'line-color']] as const) {
+    for (const [id, prop] of [['hct-acc-fill', 'fill-color'], ['hct-acc-line', 'line-color'], ['hct-route-glow', 'line-color'], ['hct-route', 'line-color'], ['hct-route-gap', 'line-color']] as const) {
       if (map.getLayer(id)) map.setPaintProperty(id, prop, ink(theme));
     }
     if (map.getLayer('hct-route-casing')) map.setPaintProperty('hct-route-casing', 'line-color', theme === 'light' ? '#ffffff' : '#000000');
@@ -184,6 +187,10 @@ export function LiveMap(props: Props) {
       if (BETTER_DARK_MODE) map.addLayer({ id: 'hct-route-casing', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': theme === 'light' ? '#ffffff' : '#000000', 'line-width': 8, 'line-opacity': 0.75 } });
       map.addLayer({ id: 'hct-route-glow', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ink(theme), 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } });
       map.addLayer({ id: 'hct-route', type: 'line', source: ROUTE_SRC, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ink(theme), 'line-width': 4 } });
+    }
+    if (!map.getSource(GAP_SRC)) {
+      map.addSource(GAP_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'hct-route-gap', type: 'line', source: GAP_SRC, paint: { 'line-color': ink(theme), 'line-width': 3, 'line-opacity': 0.7, 'line-dasharray': [1.5, 1.5] } });
     }
     installTraffic(map, before);
     updateRoute();
@@ -267,8 +274,13 @@ export function LiveMap(props: Props) {
       type: 'FeatureCollection',
       features: route.filter((seg) => seg.length > 1).map((seg) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: seg } })),
     });
+    const gapSrc = mapRef.current?.getSource(GAP_SRC) as GeoJSONSource | undefined;
+    gapSrc?.setData({
+      type: 'FeatureCollection',
+      features: (gapLines ?? []).map((seg) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: seg } })),
+    });
   }
-  useEffect(updateRoute, [route]);
+  useEffect(updateRoute, [route, gapLines]);
 
   // ---- Accuracy circle ----
   function updateAccuracy() {

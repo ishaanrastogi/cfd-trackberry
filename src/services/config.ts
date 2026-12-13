@@ -58,3 +58,10 @@ export const MUSIC_FRIENDLY_AUDIO = true;
  * Rollback: set to false, or use branch `rollback/before-dark-mode`.
  */
 export const BETTER_DARK_MODE = true;
+
+/**
+ * Background gap fill: when you leave the app during a Trip Live recording (home screen, other app, screen lock),
+ * the distance driven while away is estimated from road routing (online) or the trip's own road bendiness (offline),
+ * and shown as a dashed line. Rollback: set to false (the gap is joined with a straight line, as before).
+ */
+export const BACKGROUND_GAP_FILL = true;

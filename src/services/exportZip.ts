@@ -85,12 +85,12 @@ export function tripFolder(trip: Trip) { return `${stamp(trip.startedAt)}_${safe
 function tripFiles(trip: Trip, samples: TripSample[]): Files {
   const points = samples.map((s) => ({
     time_iso: iso(s.t), lat: s.lat, lon: s.lon, accuracy_m: r3(s.accuracy), speed_kmh: kmh(s.speed), filtered_speed_kmh: kmh(s.filteredSpeed),
-    speed_source: s.speedSource, heading_deg: s.heading ?? null, distance_m: r3(s.cumDistance), segment: s.segment, after_gap: s.afterGap,
+    speed_source: s.speedSource, heading_deg: s.heading ?? null, distance_m: r3(s.cumDistance), segment: s.segment, after_gap: s.afterGap, estimated_gap: s.gapFill ?? null,
   }));
   const summary: [string, Cell][] = [
     ['Type', 'Trip'], ['Name', trip.name], ['Started', local(trip.startedAt)], ['Ended', local(trip.endedAt)],
     ['Distance (km)', r3(trip.distanceM / 1000)], ['Time (s, pauses excluded)', Math.round(trip.durationS)],
-    ['Average speed (km/h)', kmh(trip.avgSpeed)], ['Top speed (km/h)', kmh(trip.maxSpeed)], ['GPS points', trip.sampleCount], ['Signal gaps', trip.gapCount], ['Notes', trip.notes],
+    ['Average speed (km/h)', kmh(trip.avgSpeed)], ['Top speed (km/h)', kmh(trip.maxSpeed)], ['GPS points', trip.sampleCount], ['Signal gaps', trip.gapCount], ['Estimated while app in background (km)', r3((trip.estimatedM ?? 0) / 1000)], ['Notes', trip.notes],
   ];
   return {
     'gps-points.csv': strToU8(toCsv(points)),

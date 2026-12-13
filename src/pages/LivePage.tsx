@@ -106,6 +106,7 @@ export default function LivePage() {
           position={position}
           heading={gps.markerHeading}
           route={rec.route}
+          gapLines={rec.gapLines}
           follow={follow}
           orientation={settings.mapOrientation}
           onBearing={setBearing}
@@ -238,6 +239,7 @@ export default function LivePage() {
             </div>
             <div className="tiny dim">
               Started {rec.startedAt ? fmtTime(rec.startedAt) : '--'} · {rec.stats.sampleCount} GPS samples{rec.stats.gapCount ? ` · ${rec.stats.gapCount} signal gap(s)` : ''}.
+              {rec.stats.estimatedGaps ? ` Includes ${fmtDistance(rec.stats.estimatedM, settings.distanceUnit)} estimated while the app was in the background.` : ''}
               Average speed = distance ÷ recording time (pauses excluded).
             </div>
             <div className="field">
@@ -248,7 +250,7 @@ export default function LivePage() {
               <button className="btn btn-danger grow" onClick={onDiscard}>Discard</button>
               <button className="btn btn-primary grow" onClick={onSave}>Save trip</button>
             </div>
-            <div className="tiny dim">{fmtDistance(rec.stats.distanceM, settings.distanceUnit)} recorded with phone GPS. Mobile browsers may pause GPS when the screen locks or the app is in the background.</div>
+            <div className="tiny dim">{fmtDistance(rec.stats.distanceM, settings.distanceUnit)} recorded with phone GPS. Phones pause GPS for web apps in the background, so any distance driven while you were away is estimated (dashed on the map).</div>
           </div>
         </Modal>
       )}
