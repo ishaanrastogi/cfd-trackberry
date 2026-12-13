@@ -6,7 +6,7 @@ import { gateEnds, type GateLine } from '../components/RouteMap';
 
 export interface LongStat { label: string; value: string; unit?: string }
 export interface LongRow { left: string; right: string; note?: string; highlight?: boolean }
-export interface LongRoutePoint { lat: number; lon: number; speed: number; segment?: number }
+export interface LongRoutePoint { lat: number; lon: number; speed: number; segment?: number; gapFill?: string }
 export interface LongImageSpec {
   kind: string; // e.g. "TRACK SESSION"
   title: string;
@@ -105,6 +105,19 @@ function drawRoute(ctx: CanvasRenderingContext2D, spec: NonNullable<LongImageSpe
   const maxV = Math.max(1, ...pts.map((p) => p.speed));
   const minV = spec.gate ? Math.min(...pts.map((p) => p.speed)) : 0;
   const span = Math.max(0.5, maxV - minV);
+  // Estimated stretches (app was in the background): dashed grey.
+  ctx.save();
+  ctx.strokeStyle = C.muted;
+  ctx.lineWidth = 5;
+  ctx.setLineDash([14, 12]);
+  for (let i = 1; i < pts.length; i++) {
+    if (!pts[i].gapFill) continue;
+    ctx.beginPath();
+    ctx.moveTo(...P(pts[i - 1].lon, pts[i - 1].lat));
+    ctx.lineTo(...P(pts[i].lon, pts[i].lat));
+    ctx.stroke();
+  }
+  ctx.restore();
   // Dark casing under the coloured line so it reads on the dark panel.
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 14;

@@ -6,6 +6,8 @@ import { db } from '../database/db';
 import { deleteTrip, saveTrip } from '../database/repo';
 import { uid } from '../utils/id';
 import { bboxOf } from '../utils/geo';
+import { estimateGap, fetchRouteDistance, learnDetourFactor } from '../utils/gapFill';
+import { BACKGROUND_GAP_FILL } from '../services/config';
 
 export type RecorderState = 'idle' | 'recording' | 'paused' | 'finished';
 
@@ -16,6 +18,9 @@ interface TripStats {
   avgSpeed: number;
   sampleCount: number;
   gapCount: number;
+  /** Distance estimated across times the app was in the background (m). */
+  estimatedM: number;
+  estimatedGaps: number;
 }
 
 interface RecorderCtx {
@@ -24,6 +29,8 @@ interface RecorderCtx {
   startedAt: number | null;
   stats: TripStats;
   route: [number, number][][]; // segments of [lon,lat]
+  /** Dashed lines across background gaps: [lon,lat] from → to. */
+  gapLines: [number, number][][];
   start: () => void;
   pause: () => void;
   resume: () => void;
@@ -33,7 +40,7 @@ interface RecorderCtx {
 }
 
 const RecorderContext = createContext<RecorderCtx | null>(null);
-const EMPTY: TripStats = { distanceM: 0, durationS: 0, maxSpeed: 0, avgSpeed: 0, sampleCount: 0, gapCount: 0 };
+const EMPTY: TripStats = { distanceM: 0, durationS: 0, maxSpeed: 0, avgSpeed: 0, sampleCount: 0, gapCount: 0, estimatedM: 0, estimatedGaps: 0 };
 const AUTOSAVE_MS = 20000;
 
 export function TripRecorderProvider({ children }: { children: ReactNode }) {
@@ -44,6 +51,7 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [stats, setStats] = useState<TripStats>(EMPTY);
   const [route, setRoute] = useState<[number, number][][]>([]);
+  const [gapLines, setGapLines] = useState<[number, number][][]>([]);
 
   const samples = useRef<TripSample[]>([]);
   const segment = useRef(0);
@@ -55,6 +63,10 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef<RecorderState>('idle');
   const vehicleRef = useRef<string | null>(settings.activeVehicleId);
   const newSegmentPending = useRef(false);
+  /** The app went to the background while recording; the next sample may need its gap filled. */
+  const wasHidden = useRef(false);
+  const estimated = useRef(0);
+  const estimatedGaps = useRef(0);
   stateRef.current = state;
 
   const durationS = useCallback(() => (activeMs.current + (resumedAt.current ? Date.now() - resumedAt.current : 0)) / 1000, []);
@@ -68,15 +80,63 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
       avgSpeed: d > 0 ? cum.current / d : 0,
       sampleCount: samples.current.length,
       gapCount: gapCount.current,
+      estimatedM: estimated.current,
+      estimatedGaps: estimatedGaps.current,
     });
   }, [durationS]);
+
+  // Remember when the app leaves the screen while recording (home screen, other app, screen locked).
+  useEffect(() => {
+    if (!BACKGROUND_GAP_FILL) return;
+    const onHide = () => {
+      if (document.visibilityState === 'hidden' && stateRef.current === 'recording') wasHidden.current = true;
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onHide);
+    return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onHide); };
+  }, []);
+
+  /** Online: swap the first estimate for the road-routing distance, and shift everything recorded after it. */
+  const refineWithRoute = useCallback((ts: TripSample, prev: TripSample, detour: number) => {
+    void fetchRouteDistance(prev, ts).then((routed) => {
+      if (routed == null) return;
+      const idx = samples.current.indexOf(ts);
+      if (idx < 0) return; // trip was saved, discarded or restarted meanwhile
+      const est = estimateGap(prev, ts, detour, routed);
+      if (est.method !== 'route') return;
+      const delta = est.distanceM - ts.segmentDistance;
+      ts.segmentDistance = est.distanceM;
+      ts.gapFill = 'route';
+      for (let i = idx; i < samples.current.length; i++) samples.current[i].cumDistance += delta;
+      cum.current += delta;
+      estimated.current += delta;
+      refreshStats();
+    });
+  }, [refreshStats]);
 
   // Consume GPS samples while recording.
   useEffect(() => {
     return subscribe((s: GpsSample) => {
       if (stateRef.current !== 'recording' || !tripId) return;
       let segDist = s.segmentDistance;
-      if (newSegmentPending.current) {
+      let gapFill: TripSample['gapFill'];
+      let fillFrom: { prev: TripSample; detour: number } | null = null;
+      const prev = samples.current[samples.current.length - 1];
+      const backgroundGap = BACKGROUND_GAP_FILL && wasHidden.current && !newSegmentPending.current && prev && s.t - prev.t > 3000;
+      if (document.visibilityState !== 'hidden') wasHidden.current = false;
+      if (backgroundGap) {
+        // Back from the background: estimate the distance driven while away (instead of a straight line).
+        const detour = learnDetourFactor(samples.current);
+        const est = estimateGap(prev, s, detour);
+        segDist = est.distanceM;
+        gapFill = est.method;
+        segment.current++;
+        estimated.current += segDist;
+        estimatedGaps.current++;
+        if (est.method === 'detour') fillFrom = { prev, detour };
+        const line: [number, number][] = [[prev.lon, prev.lat], [s.lon, s.lat]];
+        setGapLines((g) => [...g, line]);
+      } else if (newSegmentPending.current) {
         // First sample after a resume: do not bridge distance across the pause.
         segDist = 0;
         newSegmentPending.current = false;
@@ -88,7 +148,9 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
       cum.current += segDist;
       if (s.speed > maxSpeed.current) maxSpeed.current = s.speed;
       const ts: TripSample = { ...s, segmentDistance: segDist, tripId, cumDistance: cum.current, segment: segment.current };
+      if (gapFill) ts.gapFill = gapFill;
       samples.current.push(ts);
+      if (fillFrom) refineWithRoute(ts, fillFrom.prev, fillFrom.detour);
       setRoute((r) => {
         const out = r.slice();
         while (out.length <= segment.current) out.push([]);
@@ -97,7 +159,7 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
       });
       refreshStats();
     });
-  }, [subscribe, tripId, refreshStats]);
+  }, [subscribe, tripId, refreshStats, refineWithRoute]);
 
   // Duration ticker.
   useEffect(() => {
@@ -122,6 +184,8 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
       avgSpeed: d > 0 ? cum.current / d : 0,
       sampleCount: samples.current.length,
       gapCount: gapCount.current,
+      estimatedM: estimated.current,
+      estimatedGaps: estimatedGaps.current,
       bbox: bboxOf(samples.current),
       notes: '',
     };
@@ -146,6 +210,9 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
     cum.current = 0;
     maxSpeed.current = 0;
     gapCount.current = 0;
+    estimated.current = 0;
+    estimatedGaps.current = 0;
+    wasHidden.current = false;
     activeMs.current = 0;
     resumedAt.current = Date.now();
     newSegmentPending.current = true;
@@ -153,6 +220,7 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
     setTripId(uid('trip_'));
     setStartedAt(Date.now());
     setRoute([]);
+    setGapLines([]);
     setStats(EMPTY);
     setState('recording');
   }, [gpsStart, resetProcessor, settings.activeVehicleId]);
@@ -185,6 +253,7 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
     setTripId(null);
     setStartedAt(null);
     setRoute([]);
+    setGapLines([]);
     setStats(EMPTY);
     setState('idle');
   }, []);
@@ -208,8 +277,8 @@ export function TripRecorderProvider({ children }: { children: ReactNode }) {
     reset();
   }, [tripId, reset]);
 
-  const value = useMemo<RecorderCtx>(() => ({ state, tripId, startedAt, stats, route, start, pause, resume, finish, save, discard }),
-    [state, tripId, startedAt, stats, route, start, pause, resume, finish, save, discard]);
+  const value = useMemo<RecorderCtx>(() => ({ state, tripId, startedAt, stats, route, gapLines, start, pause, resume, finish, save, discard }),
+    [state, tripId, startedAt, stats, route, gapLines, start, pause, resume, finish, save, discard]);
   return <RecorderContext.Provider value={value}>{children}</RecorderContext.Provider>;
 }
 

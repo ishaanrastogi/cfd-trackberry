@@ -7,7 +7,7 @@ import '../services/maplibreSetup';
 import { useSettings } from '../hooks/settings';
 import { styleUrl, brightenDarkMap } from '../services/mapStyles';
 
-export interface RoutePoint { lat: number; lon: number; speed: number; segment?: number }
+export interface RoutePoint { lat: number; lon: number; speed: number; segment?: number; /** Reached after a background gap: draw a dashed line to it. */ gapFill?: string }
 
 /** Recorded route, coloured by recorded speed (m/s). */
 export interface GateLine { lat: number; lon: number; heading: number; widthM: number }
@@ -48,6 +48,15 @@ export function RouteMap({ points, height = 260, gate, finish, legend, onTilesEr
         const a = points[i - 1], b = points[i];
         if ((a.segment ?? 0) !== (b.segment ?? 0)) continue; // do not draw across pauses / gaps
         features.push({ type: 'Feature', properties: { v: ((a.speed + b.speed) / 2 - minV) / span }, geometry: { type: 'LineString', coordinates: [[a.lon, a.lat], [b.lon, b.lat]] } });
+      }
+      const gaps: GeoJSON.Feature[] = [];
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i];
+        if (b.gapFill) gaps.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[a.lon, a.lat], [b.lon, b.lat]] } });
+      }
+      if (gaps.length) {
+        map.addSource('gap', { type: 'geojson', data: { type: 'FeatureCollection', features: gaps } });
+        map.addLayer({ id: 'gap', type: 'line', source: 'gap', paint: { 'line-color': resolvedTheme === 'light' ? '#52525b' : '#d4d4d8', 'line-width': 3, 'line-opacity': 0.8, 'line-dasharray': [1.5, 1.5] } });
       }
       map.addSource('r', { type: 'geojson', data: { type: 'FeatureCollection', features } });
       map.addLayer({ id: 'r', type: 'line', source: 'r', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {

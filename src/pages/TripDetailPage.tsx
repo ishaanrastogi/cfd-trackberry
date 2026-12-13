@@ -8,7 +8,7 @@ import { RouteMap } from '../components/RouteMap';
 import { XYChart } from '../components/Charts';
 import { EmptyState, Modal, Tile, toast } from '../components/ui';
 import { IconBack, IconDownload, IconEdit, IconRoute, IconTrash } from '../components/Icons';
-import { fmtDateTime, fmtDuration } from '../utils/format';
+import { fmtDateTime, fmtDuration, fmtDistance } from '../utils/format';
 import { distanceFromM, distanceLabel, speedFromMs, speedLabel } from '../utils/units';
 import { tripSpeedDistance, tripSpeedTime } from '../utils/series';
 import { downloadText, toCsv } from '../utils/csv';
@@ -36,7 +36,7 @@ export default function TripDetailPage() {
 
   const exportCsv = () => downloadText(toCsv(samples.map((s) => ({
     time_iso: new Date(s.t).toISOString(), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource,
-    filtered_speed_ms: s.filteredSpeed.toFixed(3), heading_deg: s.heading ?? '', cum_distance_m: s.cumDistance.toFixed(1), segment: s.segment, after_gap: s.afterGap,
+    filtered_speed_ms: s.filteredSpeed.toFixed(3), heading_deg: s.heading ?? '', cum_distance_m: s.cumDistance.toFixed(1), segment: s.segment, after_gap: s.afterGap, estimated_gap: s.gapFill ?? '',
   }))), `trackberry-trip-${trip.id}.csv`, 'text/csv');
   const exportJson = () => downloadText(JSON.stringify({ app: "CFD TRACKBERRY", trip, samples: samples.map(({ seq: _s, ...r }) => r) }, null, 2), `trackberry-trip-${trip.id}.json`, 'application/json');
 
@@ -76,13 +76,14 @@ export default function TripDetailPage() {
               { label: 'Average speed', value: speedFromMs(trip.avgSpeed, u).toFixed(0), unit: speedLabel(u) },
               { label: 'GPS points', value: String(trip.sampleCount) },
             ],
-            route: { points: pts.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed, segment: s.segment })) },
+            route: { points: pts.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed, segment: s.segment, gapFill: s.gapFill })), caption: trip.estimatedM ? 'Dashed: estimated while the app was in the background' : undefined },
             chart: { title: 'Speed over time', points: tripSpeedTime(samples, u), xLabel: 'minutes', yLabel: speedLabel(u) },
           };
         }}
       />
       <div className="tiny dim">{trip.sampleCount} GPS samples · {trip.gapCount} signal gap(s) · ended {fmtDateTime(trip.endedAt)}</div>
-      <RouteMap points={samples.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed, segment: s.segment }))} />
+      {!!trip.estimatedGaps && <div className="tiny dim">Includes {fmtDistance(trip.estimatedM ?? 0, settings.distanceUnit)} estimated while the app was in the background ({trip.estimatedGaps} time{trip.estimatedGaps === 1 ? '' : 's'}), shown dashed on the map.</div>}
+      <RouteMap points={samples.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed, segment: s.segment, gapFill: s.gapFill }))} />
       <div className="card"><div className="card-title">Speed vs time</div><XYChart series={[{ label: 'Speed', points: tripSpeedTime(samples, u) }]} xLabel="min" yLabel={speedLabel(u)} yMin={0} fill /></div>
       <div className="card"><div className="card-title">Speed vs distance</div><XYChart series={[{ label: 'Speed', points: tripSpeedDistance(samples, u, settings.distanceUnit === 'km') }]} xLabel={distanceLabel(settings.distanceUnit)} yLabel={speedLabel(u)} yMin={0} /></div>
       <div className="card">

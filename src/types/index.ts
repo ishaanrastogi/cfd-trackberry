@@ -165,6 +165,10 @@ export interface Trip {
   gapCount: number;
   bbox: [number, number, number, number] | null; // minLon,minLat,maxLon,maxLat
   notes: string;
+  /** Part of distanceM estimated across times the app was in the background (m). Missing on older trips. */
+  estimatedM?: number;
+  /** How many background gaps were filled with an estimate. */
+  estimatedGaps?: number;
 }
 
 export interface TripSample extends GpsSample {
@@ -174,6 +178,11 @@ export interface TripSample extends GpsSample {
   cumDistance: number;
   /** Which recording segment (increments after pause/resume or signal loss). */
   segment: number;
+  /**
+   * Set on the first sample after the app was in the background: its segmentDistance is an estimate of the distance
+   * driven while away ('route' = road routing, 'detour' = straight line × trip bendiness, 'straight' = barely moved).
+   */
+  gapFill?: 'route' | 'detour' | 'straight';
 }
 
 // ---------------- Performance ----------------
