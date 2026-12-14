@@ -78,7 +78,7 @@ export default function TrackSessionPage() {
       </div>
       <div className="card">
         <div className="card-title">Export this session</div>
-        <ExportZip label="Export session (zip: CSV, JSON, Excel)" prepare={(m) => m.exportOne({ kind: 'track', id: session.id })} />
+        <ExportZip label="Export session (zip: CSV, Excel, charts and maps)" prepare={(m) => m.exportOne({ kind: 'track', id: session.id })} />
         <div className="row" style={{ marginTop: 8 }}><button className="btn btn-sm btn-ghost" onClick={exportCsv}><IconDownload /> Laps CSV only</button></div>
       </div>
       <div className="tiny dim">Lap times and lines come from phone GPS (about one point per second on most phones) and are approximate.</div>

@@ -294,6 +294,8 @@ export class MotionFusion {
   }
 
   get forward(): V3 | null { return this.state === 'fused' ? this.axis.forward : null; }
+  /** "Up" in the phone frame (from the gravity estimate), if known. */
+  get up(): V3 | null { return this.split.up; }
 }
 
 /**
