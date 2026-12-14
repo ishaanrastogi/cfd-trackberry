@@ -33,8 +33,8 @@ export default function TrafficSettingsPage() {
       <div className="card">
         <div className="field">
           <div className="label">Traffic provider</div>
-          <Segmented<TrafficProvider> ariaLabel="Traffic provider" value={s.trafficProvider} onChange={(v) => { update({ trafficProvider: v }); setResult(null); }} options={[{ value: 'here', label: 'HERE (free)' }, { value: 'tomtom', label: 'TomTom' }]} />
-          <div className="help">{here ? 'HERE\'s free Base plan includes 30,000 traffic map tiles and 5,000 traffic requests a month.' : 'TomTom\'s free tier covers personal use.'} Both need a free API key.</div>
+          <Segmented<TrafficProvider> ariaLabel="Traffic provider" value={s.trafficProvider} onChange={(v) => { update({ trafficProvider: v }); setResult(null); }} options={[{ value: 'tomtom', label: 'TomTom' }, { value: 'here', label: 'HERE' }]} />
+          <div className="help">{here ? 'HERE\'s free Base plan includes 30,000 traffic map tiles and 5,000 traffic requests a month.' : 'TomTom\'s free plan includes 200,000 traffic map tiles and 2,500 incident lookups a month, with no card needed.'} Both need a free API key.</div>
         </div>
       </div>
 
@@ -86,7 +86,7 @@ export default function TrafficSettingsPage() {
           <li>Optionally restrict the key to your site, e.g. <code>ishaanrastogi.github.io</code>, under the key's trusted domains.</li>
           <li>Paste it above, or add it as the <code>VITE_HERE_API_KEY</code> repository secret so the GitHub Actions build embeds it.</li>
         </ol> : <ol className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-          <li>Create a free account at developer.tomtom.com and open the Dashboard.</li>
+          <li>Create a free account at developer.tomtom.com (no card needed) and open the Dashboard.</li>
           <li>Create an API key with the <b>Traffic API</b> (and Map Display if using Orbis) products enabled.</li>
           <li>Restrict the key to your site, e.g. <code>https://&lt;username&gt;.github.io</code>, in the key settings.</li>
           <li>Paste it above, or add it as the <code>VITE_TOMTOM_API_KEY</code> repository secret so the GitHub Actions build embeds it.</li>

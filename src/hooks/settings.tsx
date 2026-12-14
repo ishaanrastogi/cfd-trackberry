@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trafficIncidents: true,
   trafficRefreshS: 120,
   trafficApiVersion: 'v1',
-  trafficProvider: 'here',
+  trafficProvider: 'tomtom',
   hereKey: '',
   tomtomKey: '',
   maptilerKey: '',
@@ -67,7 +67,9 @@ function normalise(s: AppSettings): AppSettings {
     novaPitch: s.novaPitch === 1.2 ? 1.0 : s.novaPitch,
     novaRate: s.novaRate === 1.1 ? 1.05 : s.novaRate,
   };
-  return { ...s, ...nova, theme, accuracyThresholdM, activeVehicleId: null };
+  // TomTom is the default traffic provider. Keep HERE only for someone who entered a HERE key.
+  const trafficProvider = s.trafficProvider === 'here' && s.hereKey?.trim() ? 'here' : 'tomtom';
+  return { ...s, ...nova, theme, accuracyThresholdM, trafficProvider, activeVehicleId: null };
 }
 
 const media = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
