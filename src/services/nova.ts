@@ -270,6 +270,24 @@ export const novaLines = {
 
   // ---- Voice command replies ----
   listening: () => pick(by({ engineer: ['Go ahead.', 'Listening.'], flirty: ['Yes, babe?', "I'm all ears."], charming: ['Yes, darling?', "I'm listening."] })),
+  /**
+   * Reply to "Good morning / afternoon / evening Nova", using the part of the day on the phone's clock.
+   * If they said the wrong one (good morning at 8 PM), Nova gently corrects it.
+   */
+  greet: (part: 'morning' | 'afternoon' | 'evening', said: string | null) => {
+    const g = `Good ${part}`;
+    const wrong = (said === 'morning' || said === 'afternoon' || said === 'evening') && said !== part;
+    if (wrong) return by({
+      engineer: sirify(`${g} actually, {sir}. Go ahead.`),
+      flirty: `It's ${part}, silly. ${g}, babe. What do you need?`,
+      charming: `${g}, darling. It's ${part} by my watch. How can I help?`,
+    });
+    return pick(by({
+      engineer: [sirify(`${g}, {sir}. Go ahead.`), `${g}. Listening.`],
+      flirty: [`${g}, babe. What can I do for you?`, `${g}, hotshot. I'm all ears.`],
+      charming: [`${g}, darling. How can I help?`, `${g}, love. I'm listening.`],
+    }));
+  },
   notUnderstood: () => by({
     engineer: "Sorry, I didn't catch that. Try: start a test, 0 to 100.",
     flirty: 'Say that again, babe? Try: start a test, 0 to 100.',

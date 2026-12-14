@@ -7,7 +7,7 @@
  */
 import { novaSpeaking, onNovaSpeaking } from './nova';
 import { setMicOpen } from './audioFocus';
-import { splitWake } from '../utils/novaCommands';
+import { splitWake, type WakeHit } from '../utils/novaCommands';
 
 /* Minimal typings: the Web Speech API is not in TypeScript's DOM lib everywhere. */
 interface RecAlt { transcript: string }
@@ -33,10 +33,12 @@ export const listenSupported = () => ctor() != null;
 export type EarState = 'off' | 'wake' | 'command' | 'blocked';
 
 export interface EarHandlers {
-  /** A command was heard (wake phrase already removed). */
-  onCommand: (text: string) => void;
+  /** A command was heard (wake phrase already removed). wake: how Nova was woken, if by a wake phrase. */
+  onCommand: (text: string, wake?: WakeHit) => void;
   /** The wake phrase was heard on its own: now waiting for the command. */
-  onWake: () => void;
+  onWake: (wake: WakeHit) => void;
+  /** Also wake on a bare "Hey / Hi / Hello / Good morning" (no "Nova") at the start of a sentence. */
+  shortWake?: () => boolean;
   onState: (s: EarState) => void;
   /** Heard text, for the on-screen caption. */
   onHeard?: (text: string) => void;
@@ -118,7 +120,7 @@ export class NovaEars {
       this.rec = null;
       this.mode = 'off';
       const text = heard.trim();
-      if (text) this.h.onCommand(splitWake(text)?.rest ?? text);
+      if (text) { const w = splitWake(text, true); this.h.onCommand(w?.rest ?? text, w ?? undefined); }
       if (this.state !== 'blocked') { this.setState(this.wakeWanted ? 'wake' : 'off'); this.scheduleWake(400); }
     };
     try { r.start(); this.setState('command'); } catch { this.mode = 'off'; this.setState(this.wakeWanted ? 'wake' : 'off'); }
@@ -173,12 +175,12 @@ export class NovaEars {
       const text = latest.trim();
       latest = '';
       if (!text) return;
-      const w = splitWake(text);
+      const w = splitWake(text, this.h.shortWake?.() ?? false);
       if (w) {
         this.h.onHeard?.(text);
         this.restartFresh();
-        if (/[a-z0-9]/i.test(w.rest)) { this.awaitingCommandUntil = 0; this.h.onCommand(w.rest); }
-        else { this.awaitingCommandUntil = Date.now() + 8000; this.h.onWake(); }
+        if (/[a-z0-9]/i.test(w.rest)) { this.awaitingCommandUntil = 0; this.h.onCommand(w.rest, w); }
+        else { this.awaitingCommandUntil = Date.now() + 8000; this.h.onWake(w); }
       } else if (Date.now() < this.awaitingCommandUntil) {
         this.awaitingCommandUntil = 0;
         this.h.onHeard?.(text);
@@ -194,7 +196,7 @@ export class NovaEars {
       for (let i = 0; i < e.results.length; i++) t += `${e.results[i][0].transcript} `;
       latest = t;
       if (timer) window.clearTimeout(timer);
-      const live = splitWake(t) != null || Date.now() < this.awaitingCommandUntil;
+      const live = splitWake(t, this.h.shortWake?.() ?? false) != null || Date.now() < this.awaitingCommandUntil;
       timer = window.setTimeout(flush, live ? 1300 : 700);
     };
     r.onerror = this.onError;

@@ -34,7 +34,7 @@ export const ADVANCED_TIMING = true;
 export const SHOW_RECALIBRATE = true;
 
 /**
- * Nova voice: talk to Nova (mic button + "Hey / Hello / Hi / Yo NOVA" wake words), voice commands for trips
+ * Nova voice: talk to Nova (mic button + "Hey / Hello / Hi NOVA", "Good morning NOVA" and short "Hey / Hi" wake words), voice commands for trips
  * and tests, and the three Nova characters. Rollback: set to false (Nova goes back to the race engineer
  * with spoken alerts only), or use branch `rollback/before-nova-voice`.
  */

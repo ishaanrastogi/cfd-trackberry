@@ -57,7 +57,8 @@ export function NovaSettings() {
       {row('Nova voice', 'Master switch for all spoken alerts.', s.novaEnabled, 'novaEnabled')}
       {NOVA_VOICE && <>
         {row('Talk to Nova', 'Shows the mic ON / OFF button at the top of the app.', s.novaVoiceCommands, 'novaVoiceCommands')}
-        {s.novaVoiceCommands && row('Talk-back', 'While on, Nova listens for "Hey / Hello / Hi / Yo NOVA" whenever the app is open and the screen is on, e.g. "Hey NOVA, start a test 20 to 80". Same as the mic ON / OFF button at the top.', s.novaWakeWord, 'novaWakeWord')}
+        {s.novaVoiceCommands && row('Talk-back', 'While on, Nova listens for "Hey / Hello / Hi NOVA" or "Good morning / afternoon / evening NOVA" whenever the app is open and the screen is on, e.g. "Hey NOVA, start a test 20 to 80". Nova greets you back for the time of day on your phone. Same as the mic ON / OFF button at the top.', s.novaWakeWord, 'novaWakeWord')}
+        {s.novaVoiceCommands && s.novaWakeWord && row('Short wake words', 'Also wake on just "Hey", "Hi", "Hello" or "Good morning" at the start of a sentence, without saying Nova. Turn off if passengers keep waking her.', s.novaShortWake !== false, 'novaShortWake')}
         {s.novaVoiceCommands && (
           <div className="setting-row"><div className="grow"><div className="t">Your accent</div><div className="d">Helps Nova understand you.</div></div>
             <select className="select" style={{ width: 150 }} value={s.novaListenLang} onChange={(e) => update({ novaListenLang: e.target.value })}>

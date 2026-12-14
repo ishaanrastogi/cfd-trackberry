@@ -327,6 +327,8 @@ export interface AppSettings {
   novaVoiceCommands: boolean;
   /** Hands-free "Hey NOVA" listening while the app is open. */
   novaWakeWord: boolean;
+  /** Also wake on just "Hey / Hi / Hello / Good morning" (no "Nova") at the start of a sentence. */
+  novaShortWake?: boolean;
   /** Speech recognition language ('' = automatic). */
   novaListenLang: string;
   showGMeter: boolean;
