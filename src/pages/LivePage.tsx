@@ -11,7 +11,7 @@ import { useSettings } from '../hooks/settings';
 import { useTripRecorder } from '../hooks/tripRecorder';
 import { useNow, useOnline } from '../hooks/misc';
 import { MAP_STYLES } from '../services/mapStyles';
-import { isTrafficConfigured, trafficFreshness } from '../services/traffic';
+import { isTrafficConfigured, providerName, trafficFreshness } from '../services/traffic';
 import { releaseWakeLock, requestWakeLock } from '../services/wakeLock';
 import { novaStop } from '../services/nova';
 import { fmtAgo, fmtDistance, fmtDuration, fmtSpeed, fmtTime, headingToCompass } from '../utils/format';
@@ -23,7 +23,7 @@ export default function LivePage() {
   const gps = useGps();
   const fresh = useSampleFresh();
   const quality = useSignalQuality();
-  const { settings, update, tomtomKey, maptilerKey, trafficProxyUrl, resolvedTheme } = useSettings();
+  const { settings, update, maptilerKey, trafficCfg, resolvedTheme } = useSettings();
   const rec = useTripRecorder();
   const online = useOnline();
   const now = useNow(5000);
@@ -61,7 +61,6 @@ export default function LivePage() {
     if (lastFix) return { lat: lastFix.lat, lon: lastFix.lon, accuracy: lastFix.accuracy };
     return null;
   }, [sample, lastFix]);
-  const trafficCfg = { key: tomtomKey, proxyUrl: trafficProxyUrl, version: settings.trafficApiVersion };
   const configured = isTrafficConfigured(trafficCfg);
   const freshness = trafficFreshness({ configured, enabled: settings.trafficEnabled, online, lastSuccess: traffic.lastSuccess, lastError: traffic.lastError, refreshS: settings.trafficRefreshS, now });
   const recording = rec.state === 'recording' || rec.state === 'paused';
@@ -133,7 +132,7 @@ export default function LivePage() {
         <div className="map-overlay-tr">
           <button className="icon-btn" onClick={() => setShowStyles((s) => !s)} aria-label="Map style" aria-expanded={showStyles}><IconLayers /></button>
           <button className={`icon-btn ${settings.trafficEnabled && configured ? 'on' : ''}`} onClick={() => {
-            if (!configured) { toast('Traffic not configured — see Settings › Traffic'); return; }
+            if (!configured) { toast('Traffic needs a free API key: see Settings › Traffic'); return; }
             update({ trafficEnabled: !settings.trafficEnabled });
           }} aria-label="Toggle traffic overlay" aria-pressed={settings.trafficEnabled}><IconTraffic /></button>
           <button className={`icon-btn ${settings.novaEnabled ? 'on' : ''}`} onClick={() => { const on = !settings.novaEnabled; update({ novaEnabled: on }); if (!on) novaStop(); toast(on ? 'Nova voice on' : 'Nova muted'); }} aria-pressed={settings.novaEnabled} aria-label="Toggle Nova voice alerts">{settings.novaEnabled ? <IconVolume /> : <IconMute />}</button>
@@ -283,19 +282,20 @@ function TrafficChip({ freshness, lastSuccess, now }: { freshness: ReturnType<ty
 }
 
 function TrafficPanel({ freshness, traffic, configured, now }: { freshness: ReturnType<typeof trafficFreshness>; traffic: TrafficStatus; configured: boolean; now: number }) {
-  const { settings } = useSettings();
+  const { settings, trafficCfg } = useSettings();
+  const name = providerName(trafficCfg);
   if (!configured) {
     return (
       <div>
         <div className="card-title">Live traffic</div>
-        <p className="small muted">Traffic integration has not been configured. The map works normally without it. Add a TomTom API key in <Link to="/settings/traffic">Settings › Traffic</Link> to show live congestion and incidents.</p>
+        <p className="small muted">Traffic integration has not been configured. The map works normally without it. Add a free {name} API key in <Link to="/settings/traffic">Settings › Traffic</Link> to show live congestion and incidents.</p>
       </div>
     );
   }
   return (
     <div>
       <div className="row-between">
-        <div className="card-title" style={{ margin: 0 }}>Live traffic · TomTom</div>
+        <div className="card-title" style={{ margin: 0 }}>Live traffic · {name}</div>
         <Link className="tiny" to="/settings/traffic">Configure</Link>
       </div>
       {freshness === 'disabled' && <p className="small muted" style={{ marginTop: 6 }}>Overlay is off. Tap the traffic button on the map to enable.</p>}
