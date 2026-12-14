@@ -331,6 +331,14 @@ export interface AppSettings {
   novaShortWake?: boolean;
   /** Speech recognition language ('' = automatic). */
   novaListenLang: string;
+  /** Groq API key for Nova chat (stored on this phone only). '' = chat off. */
+  groqKey?: string;
+  /** Groq model for Nova chat. */
+  groqModel?: string;
+  /** Let Nova chat (through Groq) when what you say isn't a command. */
+  novaChat?: boolean;
+  /** Let Nova remember facts about you between chats. */
+  novaRemember?: boolean;
   showGMeter: boolean;
   novaVolume: number;
   novaSpeedAlerts: boolean;

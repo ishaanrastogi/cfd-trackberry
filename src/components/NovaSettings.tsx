@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSettings } from '../hooks/settings';
 import { Banner, Switch } from './ui';
 import { getVoices, novaLines, novaSay, novaSupported, personaLang, PERSONAS, setNovaConfig, speedLine, DEFAULT_SPEED_THRESHOLDS_KMH } from '../services/nova';
-import { NOVA_VOICE } from '../services/config';
+import { NOVA_CHAT, NOVA_VOICE } from '../services/config';
+import { NovaChatSettings } from './NovaChatSettings';
 import { listenSupported } from '../services/novaListen';
 import type { NovaPersona } from '../types';
 import { KMH_TO_MPH } from '../utils/units';
@@ -66,6 +67,7 @@ export function NovaSettings() {
             </select>
           </div>
         )}
+        {s.novaVoiceCommands && NOVA_CHAT && <NovaChatSettings />}
         {s.novaVoiceCommands && !listenSupported() && <div style={{ margin: '8px 0' }}><Banner kind="warn">This browser can't do speech recognition, so Nova can't hear you here. Try Safari on iPhone or Chrome on Android.</Banner></div>}
       </>}
       {row('Speed alerts', 'Speak when you cross each threshold below (re-arms after slowing 5 km/h below it).', s.novaSpeedAlerts, 'novaSpeedAlerts')}
