@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTest, parseCommand, parseTestSpec, splitWake, wordsToDigits, spokenTestName } from '../src/utils/novaCommands';
+import { dayPart, findTest, parseCommand, parseTestSpec, splitWake, wordsToDigits, spokenTestName } from '../src/utils/novaCommands';
 import { BUILT_IN_TESTS } from '../src/utils/performance';
 
 describe('Nova wake words', () => {
@@ -11,6 +11,29 @@ describe('Nova wake words', () => {
     expect(splitWake('Casanova is here')).toBeNull();
   });
   it('wake word alone leaves no command', () => { expect(splitWake('Hey Nova')?.rest).toBe(''); });
+  it.each(['Good morning Nova, start a trip', 'good afternoon nova start a trip', 'Good evening, Nova. Start a trip', 'good-morning nover start a trip'])('%s', (s) => {
+    const w = splitWake(s);
+    expect(w?.rest.toLowerCase()).toBe('start a trip');
+    expect(w?.greeting).toMatch(/morning|afternoon|evening/);
+  });
+  it('knows which greeting was said', () => {
+    expect(splitWake('Good evening Nova')).toEqual({ rest: '', greeting: 'evening', short: false });
+    expect(splitWake('Hey Nova')?.greeting).toBeNull();
+  });
+  it('short wake words only when switched on, and only at the start', () => {
+    expect(splitWake('hey start a trip')).toBeNull();
+    expect(splitWake('hey start a trip', true)).toEqual({ rest: 'start a trip', greeting: null, short: true });
+    expect(splitWake('Hi, start a test 20 to 80', true)?.rest).toBe('start a test 20 to 80');
+    expect(splitWake('Hello', true)?.rest).toBe('');
+    expect(splitWake('Good morning', true)).toEqual({ rest: '', greeting: 'morning', short: true });
+    expect(splitWake('I said hi to him', true)).toBeNull();
+    expect(splitWake('history lesson', true)).toBeNull();
+    expect(splitWake('Hi Nova start a trip', true)?.short).toBe(false);
+  });
+  it('part of the day on the phone clock', () => {
+    const at = (h: number) => dayPart(new Date(2026, 11, 14, h, 30));
+    expect([at(3), at(4), at(11), at(12), at(16), at(17), at(23)]).toEqual(['evening', 'morning', 'morning', 'afternoon', 'afternoon', 'evening', 'evening']);
+  });
 });
 
 describe('Nova numbers', () => {

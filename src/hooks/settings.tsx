@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   novaPersona: 'engineer',
   novaVoiceCommands: true,
   novaWakeWord: false,
+  novaShortWake: true,
   novaListenLang: '',
   novaVoiceURI: '',
   novaRate: 1.05,

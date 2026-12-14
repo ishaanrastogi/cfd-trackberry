@@ -11,7 +11,7 @@ import { NovaEars, listenSupported, type EarState } from '../services/novaListen
 import { novaLines, novaSay, novaStop, novaSpeaking, unlockNova } from '../services/nova';
 import { beep, vibrate } from '../services/alerts';
 import { BUILT_IN_TESTS } from '../utils/performance';
-import { findTest, parseCommand, parseTestSpec, spokenTestName, testFromSpec, type NovaCommand } from '../utils/novaCommands';
+import { dayPart, findTest, parseCommand, parseTestSpec, spokenTestName, testFromSpec, type NovaCommand } from '../utils/novaCommands';
 import { uid } from '../utils/id';
 import { toast } from './ui';
 
@@ -51,11 +51,17 @@ export function NovaVoice() {
         if (code === 'network') toast('Nova needs internet to understand speech on this phone.');
         else if (code === 'audio-capture') toast('No microphone found, or another app is using it.');
       },
-      onWake: () => { vibrate(30); say(novaLines.listening()); },
-      onCommand: (text) => {
+      shortWake: () => ctx.current.s.novaShortWake !== false,
+      onWake: (w) => { vibrate(30); say(w.greeting ? novaLines.greet(dayPart(), w.greeting) : novaLines.listening()); },
+      onCommand: (text, w) => {
+        // Mic button with only a greeting ("Good morning Nova"): greet back instead of "didn't catch that".
+        if (w && !/[a-z0-9]/i.test(text)) { say(w.greeting ? novaLines.greet(dayPart(), w.greeting) : novaLines.listening()); return; }
         // Answer to "Which test?": a bare "20 to 80" counts as a test.
         if (askedTest) { askedTest = false; const spec = parseTestSpec(text); if (spec) { void run({ type: 'test', spec }); return; } }
-        void run(parseCommand(text));
+        const c = parseCommand(text);
+        // Short wake ("Hi, how was your day?") that isn't a command is probably chatter in the car: stay quiet.
+        if (c.type === 'unknown' && w?.short) return;
+        void run(c);
       },
     });
     let askedTest = false;
@@ -184,7 +190,7 @@ export function NovaMicButton({ className = '' }: { className?: string }) {
       update({ novaWakeWord: true });
       ears?.startWake(); // inside the tap, so iPhone lets the mic start
       beep(990, 70, 0.08);
-      toast('Talk-back on. Say “Hey NOVA”, then your command.');
+      toast('Talk-back on. Say “Hey NOVA” or “Good morning NOVA”, then your command.');
     }
   };
   const listening = on && state === 'wake';

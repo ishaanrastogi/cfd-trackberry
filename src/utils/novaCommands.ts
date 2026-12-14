@@ -22,8 +22,18 @@ export type NovaCommand =
   | { type: 'help' }
   | { type: 'unknown'; text: string };
 
-/** Wake phrases: "Hey / Hello / Hi / Yo NOVA" (plus common mishearings of "Nova"). */
-export const WAKE_RE = /(?:\b(?:hey|hello|hi|yo|hiya|ok|okay)[\s,.!]+nova\b|^nova\b)[\s,.!?]*/i;
+export type DayPart = 'morning' | 'afternoon' | 'evening';
+
+/**
+ * Wake phrases:
+ * - "Hey / Hello / Hi / Yo NOVA" (plus common mishearings of "Nova"), or "Nova" at the start.
+ * - "Good morning / good afternoon / good evening NOVA".
+ * - Short form (optional): just "Hey", "Hi", "Hello" or "Good morning / afternoon / evening" at the very start.
+ */
+const GREET = String.raw`good[\s-]*(morning|afternoon|evening|night|day)`;
+export const WAKE_RE = new RegExp(String.raw`(?:\b(?:hey|hello|hi|yo|hiya|ok|okay)[\s,.!]+nova\b|\b${GREET}[\s,.!]+nova\b|^nova\b)[\s,.!?]*`, 'i');
+/** Short wake words, only at the start of what was heard so chatter mid-sentence doesn't wake Nova. */
+export const SHORT_WAKE_RE = new RegExp(String.raw`^(?:(?:hey|hello|hi|hiya)\b|${GREET}\b)[\s,.!?]*`, 'i');
 
 /** Recognisers often hear "Nova" as something close. */
 export function normaliseHeard(text: string): string {
@@ -33,12 +43,35 @@ export function normaliseHeard(text: string): string {
     .trim();
 }
 
-/** Splits "hey nova start a trip" into wake + rest. Returns null when there is no wake phrase. */
-export function splitWake(text: string): { rest: string } | null {
+export interface WakeHit {
+  /** What was said after the wake phrase. */
+  rest: string;
+  /** "Good morning / afternoon / evening" that was said, if any ("good night" and "good day" count too). */
+  greeting: DayPart | 'night' | 'day' | null;
+  /** True when it was the short form (no "Nova"). */
+  short: boolean;
+}
+
+/**
+ * Splits "hey nova start a trip" into wake + rest. Returns null when there is no wake phrase.
+ * With short = true, a bare "Hey / Hi / Hello / Good morning" at the start also counts.
+ */
+export function splitWake(text: string, short = false): WakeHit | null {
   const t = normaliseHeard(text);
-  const m = WAKE_RE.exec(t);
+  let m = WAKE_RE.exec(t);
+  let isShort = false;
+  if (!m && short) { m = SHORT_WAKE_RE.exec(t); isShort = !!m; }
   if (!m) return null;
-  return { rest: t.slice(m.index + m[0].length).trim() };
+  const g = /good[\s-]*(morning|afternoon|evening|night|day)/i.exec(m[0]);
+  return { rest: t.slice(m.index + m[0].length).trim(), greeting: g ? (g[1].toLowerCase() as WakeHit['greeting']) : null, short: isShort };
+}
+
+/** Part of the day on this phone's clock (its own time zone, e.g. IST in India). Evening from 5 PM to 4 AM. */
+export function dayPart(now: Date = new Date()): DayPart {
+  const h = now.getHours();
+  if (h >= 4 && h < 12) return 'morning';
+  if (h >= 12 && h < 17) return 'afternoon';
+  return 'evening';
 }
 
 const UNITS: Record<string, number> = {
