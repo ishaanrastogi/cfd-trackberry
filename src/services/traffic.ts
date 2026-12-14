@@ -1,7 +1,7 @@
 import type { TrafficApiVersion, TrafficProvider } from '../types';
 
 /**
- * Traffic integration: HERE (default, free Base plan) or TomTom.
+ * Traffic integration: TomTom (default) or HERE.
  *
  * TomTom Traffic integration (Traffic Flow + Traffic Incidents).
  *
