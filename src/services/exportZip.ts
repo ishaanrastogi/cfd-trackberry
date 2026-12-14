@@ -7,6 +7,7 @@ import { zipSync, strToU8 } from 'fflate';
 import { db } from '../database/db';
 import { getRunSamples, getTripSamples } from '../database/repo';
 import { toCsv } from '../utils/csv';
+import { buildTelemetry, motionSensorRows, speedInterpolator } from '../utils/trackTelemetry';
 import type { PerformanceRun, RunSample, TrackSession, Trip, TripSample } from '../types';
 
 type Cell = string | number | boolean | null | undefined;
@@ -99,22 +100,38 @@ function tripFiles(trip: Trip, samples: TripSample[]): Files {
   };
 }
 
-function trackFiles(s: TrackSession): Files {
+async function trackFiles(s: TrackSession, opts: { pictures?: boolean } = {}): Promise<Files> {
   const best = s.bestLapS;
   const laps = s.laps.map((l) => ({ lap: l.n, time_s: r3(l.timeS), gap_to_best_s: best != null ? r3(l.timeS - best) : null, start_iso: iso(l.startT), end_iso: iso(l.endT), estimated: l.estimated }));
   const points = s.points.map((p) => ({ time_iso: iso(p.t), lat: p.lat, lon: p.lon, speed_kmh: kmh(p.speed), accuracy_m: r3(p.accuracy) }));
+  const tm = buildTelemetry(s);
+  const t0 = s.points[0]?.t ?? s.startedAt;
+  const telemetry = tm.rows.map((r) => ({
+    time_iso: iso(r.t), t_rel_s: r3((r.t - t0) / 1000), lap: r.lap, lap_distance_m: r3(r.lapDistM), session_distance_m: r3(r.sessionDistM),
+    lat: r.lat, lon: r.lon, speed_kmh: kmh(r.speed), longitudinal_g: r3(r.lonG), lateral_g: r3(r.latG),
+    combined_g: r.lonG != null && r.latG != null ? r3(Math.hypot(r.lonG, r.latG)) : null, g_source: tm.gSource,
+  }));
+  const motion = s.imu && s.imu.t.length ? motionSensorRows(s.imu, t0, speedInterpolator(s.points)) : [];
   const times = s.laps.map((l) => l.timeS);
+  const gPeak = (f: (g: { lon: number; lat: number }) => number) => (tm.g.length ? r3(Math.max(...tm.g.map(f))) : null);
   const summary: [string, Cell][] = [
     ['Type', s.finish ? 'Track session (sprint: start + finish line)' : 'Track session (circuit)'], ['Name', s.name], ['Started', local(s.startedAt)], ['Ended', local(s.endedAt)],
     ['Laps', s.laps.length], ['Best lap (s)', r3(best)], ['Average lap (s)', times.length ? r3(times.reduce((a, b) => a + b, 0) / times.length) : null],
     ['Top speed (km/h)', kmh(s.points.reduce((m, p) => Math.max(m, p.speed), 0))],
+    ['Peak acceleration (g)', gPeak((g) => g.lon)], ['Peak braking (g)', gPeak((g) => -g.lon)], ['Peak cornering left (g)', gPeak((g) => -g.lat)], ['Peak cornering right (g)', gPeak((g) => g.lat)],
+    ['G-force source', tm.gSource === 'sensors' ? 'Phone motion sensors' : 'Worked out from GPS (no motion-sensor data for this session)'],
+    ['Motion samples', motion.length],
     ['Start line lat', s.gate.lat], ['Start line lon', s.gate.lon], ['Finish line lat', s.finish?.lat ?? null], ['Finish line lon', s.finish?.lon ?? null],
   ];
+  const pictures = opts.pictures === false ? {} : await (await import('./sessionCharts')).trackSessionPngs(s, tm).catch(() => ({}));
   return {
     'laps.csv': strToU8(toCsv(laps)),
     'gps-points.csv': strToU8(toCsv(points)),
+    'telemetry.csv': strToU8(toCsv(telemetry)),
+    ...(motion.length ? { 'motion-sensors.csv': strToU8(toCsv(motion)) } : {}),
     'session.json': strToU8(JSON.stringify({ app: 'CFD TRACKBERRY', type: 'track-session', session: s }, null, 2)),
-    'session.xlsx': makeXlsx([{ name: 'Summary', rows: kv(summary) }, { name: 'Laps', rows: table(laps) }, { name: 'GPS points', rows: table(points) }]),
+    'session.xlsx': makeXlsx([{ name: 'Summary', rows: kv(summary) }, { name: 'Laps', rows: table(laps) }, { name: 'Telemetry', rows: table(telemetry) }, { name: 'GPS points', rows: table(points) }, ...(motion.length ? [{ name: 'Motion sensors', rows: table(motion) }] : [])]),
+    ...pictures,
   };
 }
 
@@ -163,7 +180,14 @@ Each folder holds one item:
   *.json  the full raw record, every field (re-usable by other tools)
   *.xlsx  Excel workbook with a Summary tab plus the data tabs
 
-motion-sensors.csv (runs, when available) holds the phone's acceleration around the run in m/s².
+motion-sensors.csv (runs, and track sessions recorded with sensor fusion on) holds the phone's
+acceleration in m/s², plus G-force along and across the car once the phone has learned which way is forward.
+
+Track sessions also have:
+  telemetry.csv  one row per GPS fix: lap, distance, speed and G-force (longitudinal + lateral)
+  charts/*.png   speed by lap, speed over time, lap times, G-force over time, G-G diagram
+  maps/*.png     the best lap drawn coloured by speed, and by braking / acceleration
+G-force uses the motion sensors when they were recorded, otherwise it is worked out from GPS.
 
 Speeds are in km/h, distances in metres or km, times in seconds. Data comes from phone GPS and motion sensors and is approximate.
 `);
@@ -188,7 +212,7 @@ export async function exportOne(item: ExportItem): Promise<{ blob: Blob; filenam
     const s = await db.trackSessions.get(item.id);
     if (!s) throw new Error('Session not found');
     const name = `CFD-Trackberry-track_${stamp(s.startedAt)}`;
-    return { blob: zipBlob({ [`${name}/README.txt`]: README('One track session.'), ...nest(name, trackFiles(s)) }), filename: `${name}.zip` };
+    return { blob: zipBlob({ [`${name}/README.txt`]: README('One track session.'), ...nest(name, await trackFiles(s)) }), filename: `${name}.zip` };
   }
   const run = await db.runs.get(item.id);
   if (!run) throw new Error('Run not found');
@@ -206,7 +230,7 @@ export async function exportAll(onProgress?: (done: number, total: number) => vo
   let done = 0;
   const step = async () => { done++; onProgress?.(done, total); await tick(); };
   for (const t of realTrips) { Object.assign(files, nest(`${root}/trips/${tripFolder(t)}`, tripFiles(t, await getTripSamples(t.id)))); await step(); }
-  for (const s of sessions) { Object.assign(files, nest(`${root}/track/${stamp(s.startedAt)}_track-session`, trackFiles(s))); await step(); }
+  for (const s of sessions) { Object.assign(files, nest(`${root}/track/${stamp(s.startedAt)}_track-session`, await trackFiles(s))); await step(); }
   for (const r of runs) { Object.assign(files, nest(`${root}/runs/${stamp(r.startedAt)}_${safe(r.testName)}`, runFiles(r, await getRunSamples(r.id)))); await step(); }
   const overview: Sheet[] = [
     { name: 'Trips', rows: table(realTrips.map((t) => ({ name: t.name, started: local(t.startedAt), distance_km: r3(t.distanceM / 1000), time_s: Math.round(t.durationS), avg_kmh: kmh(t.avgSpeed), top_kmh: kmh(t.maxSpeed), folder: `trips/${tripFolder(t)}` }))) },

@@ -267,6 +267,8 @@ export interface RunImu {
   hz: number[];
   /** Learned forward axis in the phone frame, if known. */
   forward: [number, number, number] | null;
+  /** "Up" (opposite of gravity) in the phone frame, if known; with forward it gives the lateral axis. */
+  up?: [number, number, number] | null;
 }
 
 export interface RunSample {
@@ -366,4 +368,6 @@ export interface TrackSession {
   laps: { n: number; timeS: number; startT: number; endT: number; estimated: boolean }[];
   points: TrackPoint[];
   bestLapS: number | null;
+  /** Motion-sensor data for the session (recorded when sensor fusion is on), ~20 Hz. */
+  imu?: RunImu;
 }

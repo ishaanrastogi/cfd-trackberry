@@ -7,7 +7,7 @@ import { LapMap } from '../components/LapMap';
 import { GatePicker } from '../components/GatePicker';
 import { FusionBadge } from '../components/FusionBadge';
 import { useFusion } from '../hooks/fusion';
-import type { TrackLayout, TrackPoint, TrackSession } from '../types';
+import type { RunImu, TrackLayout, TrackPoint, TrackSession } from '../types';
 import { useGps, useSampleFresh } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
 import { Speedometer } from '../components/Speedometer';
@@ -24,6 +24,18 @@ import { speedFromMs, speedLabel } from '../utils/units';
 
 const fmtLap = fmtLapTime;
 const MAX_POINTS = 30000; // ~8 h at 1 Hz
+const IMU_STEP_MS = 50; // keep motion data at ~20 Hz
+const MAX_IMU = 20 * 3600 * 3; // ~3 h
+
+/** Motion samples collected for the current session (phone frame, gravity removed). */
+interface ImuBuf { t: number[]; hx: number[]; hy: number[]; hz: number[]; lastT: number; forward: [number, number, number] | null; up: [number, number, number] | null }
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+function packTrackImu(b: ImuBuf | undefined): RunImu | undefined {
+  if (!b || b.t.length < 10) return undefined;
+  const t0 = b.t[0];
+  const v3 = (v: [number, number, number] | null) => (v ? [r3(v[0]), r3(v[1]), r3(v[2])] as [number, number, number] : null);
+  return { t0, t: b.t.map((t) => Math.round(t - t0)), hx: b.hx.slice(), hy: b.hy.slice(), hz: b.hz.slice(), forward: v3(b.forward), up: v3(b.up) };
+}
 
 /**
  * Track mode: glanceable full-screen layout for closed-circuit use.
@@ -45,7 +57,7 @@ export default function TrackPage() {
   const [, tick] = useState(0);
   const lapStartWall = useRef<number | null>(null);
   // Current session: GPS line + laps, saved to History after every lap and when leaving.
-  const session = useRef<{ id: string; startedAt: number; points: TrackPoint[] } | null>(null);
+  const session = useRef<{ id: string; startedAt: number; points: TrackPoint[]; imu?: ImuBuf } | null>(null);
   const [points, setPoints] = useState<TrackPoint[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
 
@@ -58,6 +70,8 @@ export default function TrackPage() {
       endedAt: lt.laps[lt.laps.length - 1].endT, gate: { ...lt.gate }, finish: lt.finish ? { ...lt.finish } : null, laps: lt.laps.map((l) => ({ ...l })),
       points: ss.points.slice(), bestLapS: best ? best.timeS : null,
     };
+    const imu = packTrackImu(ss.imu);
+    if (imu) rec.imu = imu;
     try { await db.trackSessions.put(rec); setSavedId(rec.id); return rec.id; } catch { return null; }
   }, []);
   // Save when leaving the Track tab.
@@ -72,6 +86,25 @@ export default function TrackPage() {
     const id = window.setInterval(() => tick((n) => n + 1), 33);
     return () => window.clearInterval(id);
   }, []);
+
+  // Keep the motion-sensor stream for the whole session (the fusion engine only holds ~3 minutes),
+  // so the export can include motion-sensors.csv and sensor G-force charts.
+  useEffect(() => {
+    if (!fz.enabled) return;
+    const id = window.setInterval(() => {
+      const ss = session.current;
+      if (!ss) return;
+      const b = ss.imu ??= { t: [], hx: [], hy: [], hz: [], lastT: ss.startedAt - 1, forward: null, up: null };
+      for (const p of fz.engine.log.range(b.lastT + 0.001, Infinity)) {
+        b.lastT = p.t;
+        if (b.t.length >= MAX_IMU || (b.t.length && p.t - b.t[b.t.length - 1] < IMU_STEP_MS)) continue;
+        b.t.push(p.t); b.hx.push(r3(p.h[0])); b.hy.push(r3(p.h[1])); b.hz.push(r3(p.h[2]));
+      }
+      b.forward = fz.engine.forward ?? b.forward;
+      b.up = fz.engine.up ?? b.up;
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [fz.enabled, fz.engine]);
 
   useEffect(() => gps.subscribe((s) => {
     setPeak((p) => Math.max(p, s.speed));
