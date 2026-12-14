@@ -3,6 +3,7 @@
 
 export const ENV = {
   tomtomKey: (import.meta.env.VITE_TOMTOM_API_KEY as string | undefined)?.trim() ?? '',
+  hereKey: (import.meta.env.VITE_HERE_API_KEY as string | undefined)?.trim() ?? '',
   maptilerKey: (import.meta.env.VITE_MAPTILER_API_KEY as string | undefined)?.trim() ?? '',
   trafficProxyUrl: (import.meta.env.VITE_TRAFFIC_PROXY_URL as string | undefined)?.trim() ?? '',
 };

@@ -2,6 +2,7 @@ import { BETTER_DARK_MODE } from '../services/config';
 import { safeLocal } from '../utils/safeStorage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppSettings, ResolvedTheme } from '../types';
+import type { TrafficConfig } from '../services/traffic';
 import { db } from '../database/db';
 import { ENV } from '../services/config';
 
@@ -18,6 +19,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trafficIncidents: true,
   trafficRefreshS: 120,
   trafficApiVersion: 'v1',
+  trafficProvider: 'here',
+  hereKey: '',
   tomtomKey: '',
   maptilerKey: '',
   trafficProxyUrl: '',
@@ -85,8 +88,11 @@ interface Ctx {
   reset: () => void;
   /** Effective keys: user-entered key overrides the build-time env key. */
   tomtomKey: string;
+  hereKey: string;
   maptilerKey: string;
   trafficProxyUrl: string;
+  /** The traffic provider and key in use. */
+  trafficCfg: TrafficConfig;
   /** The theme actually shown ('system' resolved against the OS setting). */
   resolvedTheme: ResolvedTheme;
 }
@@ -127,15 +133,25 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const update = useCallback((patch: Partial<AppSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
   const reset = useCallback(() => setSettings((s) => ({ ...DEFAULT_SETTINGS, activeVehicleId: s.activeVehicleId, safetyAcknowledged: s.safetyAcknowledged })), []);
 
-  const value = useMemo<Ctx>(() => ({
-    settings,
-    update,
-    reset,
-    tomtomKey: settings.tomtomKey.trim() || ENV.tomtomKey,
-    maptilerKey: settings.maptilerKey.trim() || ENV.maptilerKey,
-    trafficProxyUrl: settings.trafficProxyUrl.trim() || ENV.trafficProxyUrl,
-    resolvedTheme,
-  }), [settings, update, reset, resolvedTheme]);
+  const value = useMemo<Ctx>(() => {
+    const tomtomKey = settings.tomtomKey.trim() || ENV.tomtomKey;
+    const hereKey = settings.hereKey.trim() || ENV.hereKey;
+    const trafficProxyUrl = settings.trafficProxyUrl.trim() || ENV.trafficProxyUrl;
+    const trafficCfg: TrafficConfig = settings.trafficProvider === 'tomtom'
+      ? { provider: 'tomtom', key: tomtomKey, proxyUrl: trafficProxyUrl, version: settings.trafficApiVersion }
+      : { provider: 'here', key: hereKey, proxyUrl: '', version: settings.trafficApiVersion };
+    return {
+      settings,
+      update,
+      reset,
+      tomtomKey,
+      hereKey,
+      maptilerKey: settings.maptilerKey.trim() || ENV.maptilerKey,
+      trafficProxyUrl,
+      trafficCfg,
+      resolvedTheme,
+    };
+  }, [settings, update, reset, resolvedTheme]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

@@ -7,7 +7,7 @@ import '../services/maplibreSetup';
 import type { MapStyleId, ResolvedTheme } from '../types';
 import { brightenDarkMap, offlineStyle, styleUrl } from '../services/mapStyles';
 import { BETTER_DARK_MODE } from '../services/config';
-import { fetchIncidents, flowTileUrl, incidentTileUrl, isTrafficConfigured, type TrafficConfig, type TrafficIncident, TrafficError } from '../services/traffic';
+import { fetchIncidents, flowTileUrl, hasIncidentTiles, incidentTileUrl, isTrafficConfigured, providerName, type TrafficConfig, type TrafficIncident, TrafficError } from '../services/traffic';
 
 export interface TrafficStatus {
   lastSuccess: number | null;
@@ -41,6 +41,8 @@ const ROUTE_SRC = 'hct-route';
 const GAP_SRC = 'hct-route-gap';
 const ink = (t: ResolvedTheme) => (t === 'light' ? '#111113' : '#f4f4f5');
 const ACC_SRC = 'hct-accuracy';
+/** HERE has no incident tiles: incidents from the list are drawn as dots. */
+const INC_PTS = 'traffic-incident-pts';
 
 function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): GeoJSON.Feature<GeoJSON.Polygon> {
   const coords: [number, number][] = [];
@@ -51,6 +53,15 @@ function circlePolygon(lat: number, lon: number, radiusM: number, steps = 48): G
     coords.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
   }
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [coords] } };
+}
+
+function incidentPoints(list: TrafficIncident[]): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: list.filter((i) => i.coordinates).map((i) => ({
+      type: 'Feature', properties: { m: i.magnitude }, geometry: { type: 'Point', coordinates: i.coordinates as [number, number] },
+    })),
+  };
 }
 
 function firstSymbolLayer(map: MLMap): string | undefined {
@@ -201,16 +212,25 @@ export function LiveMap(props: Props) {
   // ---- Traffic layers ----
   const trafficActive = traffic.enabled && isTrafficConfigured(traffic) && traffic.online;
   function installTraffic(map: MLMap, before?: string) {
-    const cfg: TrafficConfig = { key: traffic.key, proxyUrl: traffic.proxyUrl, version: traffic.version };
-    for (const id of ['tt-incidents', 'tt-flow']) {
+    const cfg: TrafficConfig = { provider: traffic.provider, key: traffic.key, proxyUrl: traffic.proxyUrl, version: traffic.version };
+    for (const id of [INC_PTS, 'tt-incidents', 'tt-flow']) {
       if (map.getLayer(id)) map.removeLayer(id);
       if (map.getSource(id)) map.removeSource(id);
     }
     if (!trafficActive) return;
     statusRef.current.lastAttempt = Date.now();
-    map.addSource('tt-flow', { type: 'raster', tiles: [flowTileUrl(cfg, bustRef.current)], tileSize: 256, maxzoom: 22, attribution: 'Traffic © TomTom' });
+    map.addSource('tt-flow', { type: 'raster', tiles: [flowTileUrl(cfg, bustRef.current)], tileSize: 256, maxzoom: 22, attribution: `Traffic © ${providerName(cfg)}` });
     map.addLayer({ id: 'tt-flow', type: 'raster', source: 'tt-flow', paint: { 'raster-opacity': 0.9 } }, map.getLayer('hct-acc-fill') ? 'hct-acc-fill' : before);
-    if (traffic.incidents) {
+    if (traffic.incidents && !hasIncidentTiles(cfg)) {
+      map.addSource(INC_PTS, { type: 'geojson', data: incidentPoints(statusRef.current.incidents) });
+      map.addLayer({
+        id: INC_PTS, type: 'circle', source: INC_PTS,
+        paint: {
+          'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff',
+          'circle-color': ['match', ['get', 'm'], 3, '#b91c1c', 2, '#f59e0b', '#64748b'],
+        },
+      });
+    } else if (traffic.incidents) {
       map.addSource('tt-incidents', { type: 'raster', tiles: [incidentTileUrl(cfg, bustRef.current)], tileSize: 256, maxzoom: 22 });
       map.addLayer({ id: 'tt-incidents', type: 'raster', source: 'tt-incidents' }, map.getLayer('hct-acc-fill') ? 'hct-acc-fill' : before);
     }
@@ -219,15 +239,17 @@ export function LiveMap(props: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !styleReady) return;
+    // A different provider or key: forget the old provider's status and incidents.
+    statusRef.current = { lastSuccess: null, lastAttempt: null, lastError: null, incidents: [], incidentsFetchedAt: null };
     installTraffic(map, firstSymbolLayer(map));
-    if (!trafficActive) emit();
+    emit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trafficActive, traffic.incidents, traffic.key, traffic.proxyUrl, traffic.version]);
+  }, [trafficActive, traffic.incidents, traffic.provider, traffic.key, traffic.proxyUrl, traffic.version]);
 
   // Periodic refresh of traffic tiles and incident list.
   useEffect(() => {
     if (!trafficActive) return;
-    const cfg: TrafficConfig = { key: traffic.key, proxyUrl: traffic.proxyUrl, version: traffic.version };
+    const cfg: TrafficConfig = { provider: traffic.provider, key: traffic.key, proxyUrl: traffic.proxyUrl, version: traffic.version };
     const ctrl = new AbortController();
     const refreshIncidents = async () => {
       const map = mapRef.current;
@@ -244,6 +266,7 @@ export function LiveMap(props: Props) {
         const list = await fetchIncidents(cfg, bbox, ctrl.signal);
         statusRef.current.incidents = list;
         statusRef.current.incidentsFetchedAt = Date.now();
+        (map.getSource(INC_PTS) as GeoJSONSource | undefined)?.setData(incidentPoints(list));
         emit();
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
@@ -264,7 +287,7 @@ export function LiveMap(props: Props) {
     const id = window.setInterval(refresh, Math.max(30, traffic.refreshS) * 1000);
     return () => { window.clearInterval(id); window.clearTimeout(first); ctrl.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trafficActive, traffic.refreshS, traffic.incidents, traffic.key, traffic.proxyUrl, traffic.version]);
+  }, [trafficActive, traffic.refreshS, traffic.incidents, traffic.provider, traffic.key, traffic.proxyUrl, traffic.version]);
 
   // ---- Route ----
   function updateRoute() {

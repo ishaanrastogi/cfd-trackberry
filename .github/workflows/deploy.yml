@@ -44,6 +44,7 @@ jobs:
           # Optional, browser-exposed keys. Add them under Settings > Secrets and variables > Actions.
           # Restrict each key to your GitHub Pages domain in the provider's dashboard.
           VITE_TOMTOM_API_KEY: ${{ secrets.VITE_TOMTOM_API_KEY }}
+          VITE_HERE_API_KEY: ${{ secrets.VITE_HERE_API_KEY }}
           VITE_MAPTILER_API_KEY: ${{ secrets.VITE_MAPTILER_API_KEY }}
           VITE_TRAFFIC_PROXY_URL: ${{ vars.VITE_TRAFFIC_PROXY_URL }}
 

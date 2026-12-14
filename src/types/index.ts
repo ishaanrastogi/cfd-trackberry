@@ -7,6 +7,7 @@ export type MapStyleId = 'auto' | 'dark' | 'standard' | 'satellite';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 export type TrafficApiVersion = 'v1' | 'orbis';
+export type TrafficProvider = 'here' | 'tomtom';
 
 /** Where a speed value came from. */
 export type SpeedSource = 'gps' | 'derived';
@@ -295,6 +296,8 @@ export interface AppSettings {
   trafficIncidents: boolean;
   trafficRefreshS: number;
   trafficApiVersion: TrafficApiVersion;
+  trafficProvider: TrafficProvider;
+  hereKey: string; // user-entered HERE key (stored locally only)
   tomtomKey: string; // user-entered key (stored locally only)
   maptilerKey: string;
   trafficProxyUrl: string;
