@@ -66,3 +66,10 @@ export const BETTER_DARK_MODE = true;
  * and shown as a dashed line. Rollback: set to false (the gap is joined with a straight line, as before).
  */
 export const BACKGROUND_GAP_FILL = true;
+
+/**
+ * Nova chat: with a Groq API key (Settings › Nova), anything you say to Nova that isn't a command gets a short
+ * conversational reply, and Nova remembers facts about you on this phone. Rollback: set to false (Nova only
+ * understands commands, as before).
+ */
+export const NOVA_CHAT = true;

@@ -13,6 +13,8 @@ import { beep, vibrate } from '../services/alerts';
 import { BUILT_IN_TESTS } from '../utils/performance';
 import { dayPart, findTest, parseCommand, parseTestSpec, spokenTestName, testFromSpec, type NovaCommand } from '../utils/novaCommands';
 import { uid } from '../utils/id';
+import { NOVA_CHAT } from '../services/config';
+import { novaChat } from '../services/novaChat';
 import { toast } from './ui';
 
 /* ---- Tiny store so the mic button(s) can show what Nova's ears are doing ---- */
@@ -146,10 +148,37 @@ export function NovaVoice() {
           say(novaLines.help());
           return;
         default:
+          if (NOVA_CHAT && s.novaChat !== false && s.groqKey?.trim()) { await chat(c.text); return; }
           say(novaLines.notUnderstood());
       }
     }
-    return () => { e.destroy(); if (ears === e) ears = null; setEarState('off'); };
+    /** Small talk through Groq. Nova then listens for an answer without the wake word, so it feels like a conversation. */
+    let chatting: AbortController | null = null;
+    async function chat(text: string) {
+      const { s, gps, rec } = ctx.current;
+      chatting?.abort();
+      const ac = new AbortController();
+      chatting = ac;
+      const v = gps.sample && gps.status === 'active' ? gps.sample.filteredSpeed : null;
+      const car = s.activeVehicleId ? await db.vehicles.get(s.activeVehicleId).catch(() => undefined) : undefined;
+      const r = await novaChat(text, s.groqKey ?? '', s.groqModel ?? '', {
+        persona: s.novaPersona ?? 'engineer',
+        name: s.novaAddress.trim(),
+        localTime: new Date().toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'long' }),
+        speed: v != null && v > 1 ? (s.speedUnit === 'mph' ? `${Math.round(v * 2.236936)} mph` : `${Math.round(v * 3.6)} km/h`) : null,
+        trip: rec.state === 'recording' ? 'recording a drive' : rec.state === 'paused' ? 'paused' : 'not recording',
+        car: car ? [car.nickname, car.make, car.model].filter(Boolean).join(', ') : null,
+      }, s.novaRemember !== false, ac.signal);
+      if (chatting !== ac) return; // a newer question took over
+      chatting = null;
+      if (!r.ok) {
+        say(r.reason === 'offline' ? novaLines.chatOffline() : r.reason === 'badkey' ? novaLines.chatBadKey() : r.reason === 'limit' ? novaLines.chatBusy() : novaLines.notUnderstood());
+        return;
+      }
+      novaSay(r.reply, 'alert', true, () => e.expectReply(8000));
+    }
+
+    return () => { chatting?.abort(); e.destroy(); if (ears === e) ears = null; setEarState('off'); };
   }, [on]);
 
   useEffect(() => { if (ears) ears.lang = listenLang(s.novaListenLang); }, [on, s.novaListenLang]);

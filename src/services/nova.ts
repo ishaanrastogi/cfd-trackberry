@@ -313,6 +313,9 @@ export const novaLines = {
   whichTestToRun: () => by({ engineer: 'Which test? Say, for example, 0 to 100, or 20 to 80.', flirty: 'Which test, babe? Say 0 to 100, or 20 to 80.', charming: 'Which test, darling? Say 0 to 100, or 20 to 80.' }),
   speedNow: (v: string) => `You're doing ${v}.`,
   noSpeed: () => 'No GPS speed right now.',
+  chatOffline: () => by({ engineer: "I can only chat when we're online. Commands still work.", flirty: "I need internet to chat, babe. Commands still work though.", charming: "I need the internet for a proper chat, darling. Commands still work." }),
+  chatBadKey: () => 'My Groq key was rejected. Check it in Settings, Nova.',
+  chatBusy: () => by({ engineer: "I've hit my chat limit for a minute. Commands still work.", flirty: "I'm all talked out for a minute, babe. Try me again soon.", charming: "I need a moment's breather, darling. Try again shortly." }),
   micBlocked: () => 'I need microphone access to hear you. Allow it in your browser settings.',
 };
 
