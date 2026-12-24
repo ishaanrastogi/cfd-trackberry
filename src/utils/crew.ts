@@ -48,6 +48,9 @@ export const MAX_DOWNHILL_PCT = -1;
 export interface Eligible { timeS: number; at: number; quality: 'good' | 'fair'; uncertaintyS: number | null; slopePct: number | null }
 export type Verdict = { ok: true; entry: Eligible } | { ok: false; reason: string };
 
+/** When a run was driven, in whole milliseconds. Recorded times fall between two GPS points, and firestore.rules takes only whole numbers. */
+export const drivenAt = (t: number) => Math.round(t);
+
 const isRankable = (g: QualityGrade): g is 'good' | 'fair' => g === 'good' || g === 'fair';
 
 export function judgeRun(run: PerformanceRun, slopePct: number | null): Verdict {
@@ -55,7 +58,7 @@ export function judgeRun(run: PerformanceRun, slopePct: number | null): Verdict 
   if (!r.completed || r.elapsedS == null) return { ok: false, reason: 'not finished' };
   if (!isRankable(r.quality.grade)) return { ok: false, reason: 'weak GPS' };
   if (slopePct != null && slopePct < MAX_DOWNHILL_PCT) return { ok: false, reason: 'downhill' };
-  return { ok: true, entry: { timeS: r.elapsedS, at: run.startedAt, quality: r.quality.grade, uncertaintyS: r.uncertaintyS ?? null, slopePct } };
+  return { ok: true, entry: { timeS: r.elapsedS, at: drivenAt(run.startedAt), quality: r.quality.grade, uncertaintyS: r.uncertaintyS ?? null, slopePct } };
 }
 
 /** Laps have no saved grade, so it comes from the GPS points of the lap. */

@@ -124,6 +124,7 @@ describe('results', () => {
     await denied(put({ quality: 'poor' }));
     await denied(put({ slopePct: -3 }));
     await denied(put({ timeS: -1 }));
+    await denied(put({ at: 1.5 }));
     await denied(put({ lat: 1, lon: 2 }));
     await denied(put({ board: 'test-street' }, rid('ann', 'test-street')));
     await denied(put({ board: 'track-nope' }, rid('ann', 'track-nope')));

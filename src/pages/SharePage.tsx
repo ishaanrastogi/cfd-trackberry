@@ -10,7 +10,7 @@ import { crewMessage, shareResult, unshareResult, watchResultsOf, watchTracks, t
 import { CrewAccess } from '../components/CrewAccess';
 import { IconBack, IconTrophy } from '../components/Icons';
 import { Banner, EmptyState, toast } from '../components/ui';
-import { buildLabel, carName, judgeRun, lapQuality, lapsOnTrack, pickBest, resultId, testBoard, trackBoard, type CrewCar, type CrewResult, type CrewTrack, type Eligible } from '../utils/crew';
+import { buildLabel, carName, drivenAt, judgeRun, lapQuality, lapsOnTrack, pickBest, resultId, testBoard, trackBoard, type CrewCar, type CrewResult, type CrewTrack, type Eligible } from '../utils/crew';
 import { lapReport, runReport } from '../utils/driveReport';
 import { BUILT_IN_TESTS } from '../utils/performance';
 import { fmtDate } from '../utils/format';
@@ -46,7 +46,7 @@ function ShareList({ uid, username, cars }: { uid: string; username: string; car
 
   // A run already shared with another car, or before an upgrade, must not be offered again as this one.
   const elsewhere = (shared?.rows ?? []).filter((r) => r.car.id !== car.id || r.car.build !== car.build).map((r) => `${r.board}@${r.at}`).sort().join();
-  const isElsewhere = (board: string, at: number) => elsewhere.split(',').includes(`${board}@${at}`);
+  const isElsewhere = (board: string, at: number) => elsewhere.split(',').includes(`${board}@${drivenAt(at)}`);
   const taken = { ok: false, reason: 'already shared with another car or build' } as const;
 
   const tests = useLiveQuery(async (): Promise<Row[]> => {
@@ -70,7 +70,7 @@ function ShareList({ uid, username, cars }: { uid: string; username: string; car
         if (quality !== 'good' && quality !== 'fair') return { ok: false, reason: 'weak GPS' };
         const slope = s.finish ? lapReport(s.points, lap, [], true)?.slopePct ?? null : null;
         if (slope != null && slope < -1) return { ok: false, reason: 'downhill' };
-        return { ok: true, entry: { timeS: l.timeS, at: l.at, quality, uncertaintyS: null, slopePct: slope } };
+        return { ok: true, entry: { timeS: l.timeS, at: drivenAt(l.at), quality, uncertaintyS: null, slopePct: slope } };
       })),
     })));
   }, [crewTracks, groups, elsewhere]);
@@ -81,8 +81,9 @@ function ShareList({ uid, username, cars }: { uid: string; username: string; car
 
   const toResult = (row: Row): CrewResult => ({ uid, username, board: row.board, ...row.entry!, car, closedVenue: true, sharedAt: Date.now() });
   const share = (row: Row) => {
-    shareResult(toResult(row)).catch((e) => toast(crewMessage(e)));
-    toast(online ? `${row.name} shared` : `${row.name} will be shared when you're back online`);
+    // Say "shared" only once the server has accepted it. Without signal it waits on the phone.
+    shareResult(toResult(row)).then(() => toast(`${row.name} shared`), (e) => toast(crewMessage(e)));
+    if (!online) toast(`${row.name} will be shared when you're back online`);
   };
   const unshare = (r: CrewResult) => {
     unshareResult(r).catch((e) => toast(crewMessage(e)));
