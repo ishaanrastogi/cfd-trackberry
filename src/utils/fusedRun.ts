@@ -119,7 +119,7 @@ export function speedProfile(gps: PerfSample[], imu: ImuPoint[], forward: V3 | n
 }
 
 /** First upward crossing of `level` at or after `from`. */
-function crossUp(pts: ProfilePoint[], level: number, from: number): number | null {
+export function crossUp(pts: ProfilePoint[], level: number, from: number): number | null {
   for (let i = 1; i < pts.length; i++) {
     if (pts[i].t < from) continue;
     const a = pts[i - 1], b = pts[i];

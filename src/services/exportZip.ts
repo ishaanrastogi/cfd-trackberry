@@ -103,7 +103,7 @@ function tripFiles(trip: Trip, samples: TripSample[]): Files {
 async function trackFiles(s: TrackSession, opts: { pictures?: boolean } = {}): Promise<Files> {
   const best = s.bestLapS;
   const laps = s.laps.map((l) => ({ lap: l.n, time_s: r3(l.timeS), gap_to_best_s: best != null ? r3(l.timeS - best) : null, start_iso: iso(l.startT), end_iso: iso(l.endT), estimated: l.estimated }));
-  const points = s.points.map((p) => ({ time_iso: iso(p.t), lat: p.lat, lon: p.lon, speed_kmh: kmh(p.speed), accuracy_m: r3(p.accuracy) }));
+  const points = s.points.map((p) => ({ time_iso: iso(p.t), lat: p.lat, lon: p.lon, speed_kmh: kmh(p.speed), accuracy_m: r3(p.accuracy), altitude_m: r3(p.altitude ?? null) }));
   const tm = buildTelemetry(s);
   const t0 = s.points[0]?.t ?? s.startedAt;
   const telemetry = tm.rows.map((r) => ({
@@ -138,7 +138,7 @@ async function trackFiles(s: TrackSession, opts: { pictures?: boolean } = {}): P
 function runFiles(run: PerformanceRun, samples: RunSample[]): Files {
   const r = run.result;
   const t0 = r.startT ?? samples[0]?.t ?? run.startedAt;
-  const pts = samples.map((s) => ({ time_iso: iso(s.t), t_rel_s: r3((s.t - t0) / 1000), lat: s.lat, lon: s.lon, accuracy_m: r3(s.accuracy), speed_kmh: kmh(s.speed), speed_source: s.speedSource, heading_deg: s.heading ?? null }));
+  const pts = samples.map((s) => ({ time_iso: iso(s.t), t_rel_s: r3((s.t - t0) / 1000), lat: s.lat, lon: s.lon, accuracy_m: r3(s.accuracy), speed_kmh: kmh(s.speed), speed_source: s.speedSource, heading_deg: s.heading ?? null, altitude_m: r3(s.altitude ?? null) }));
   const splits = r.splits.map((s) => ({ split: s.label, time_s: r3(s.elapsedS), estimated: s.estimated }));
   const summary: [string, Cell][] = [
     ['Type', 'Performance run'], ['Test', run.testName], ['Date', local(run.startedAt)], ['Mode', run.mode], ['Completed', r.completed], ['Failure reason', r.failureReason ?? ''],

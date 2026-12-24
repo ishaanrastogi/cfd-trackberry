@@ -4,6 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
 import { useSettings } from '../hooks/settings';
 import { LapMap } from '../components/LapMap';
+import { TrackBestCard } from '../components/TrackBestCard';
+import { useTracks } from '../hooks/tracks';
 import { EmptyState, Modal, Tile, toast } from '../components/ui';
 import { IconBack, IconDownload, IconFlag, IconTrash } from '../components/Icons';
 import { fmtDateTime } from '../utils/format';
@@ -21,6 +23,7 @@ export default function TrackSessionPage() {
   const { settings } = useSettings();
   const [confirm, setConfirm] = useState(false);
   const session = useLiveQuery(async () => (id ? (await db.trackSessions.get(id)) ?? null : null), [id]);
+  const tracks = useTracks();
   if (session === undefined) return <div className="page muted">Loading…</div>;
   if (session === null) return <div className="page"><EmptyState icon={<IconFlag />} title="Session not found" action={<Link className="btn" to="/history">Back</Link>} /></div>;
   const u = settings.speedUnit;
@@ -73,9 +76,10 @@ export default function TrackSessionPage() {
         }}
       />
       <div className="card">
-        <div className="card-title">Lap map &amp; speed</div>
-        <LapMap gate={session.gate} finish={session.finish ?? null} laps={session.laps} points={session.points} unit={u} height={320} showChart />
+        <div className="card-title">Lap map &amp; report</div>
+        <LapMap gate={session.gate} finish={session.finish ?? null} laps={session.laps} points={session.points} unit={u} height={320} session={session} tracks={tracks} />
       </div>
+      {(tracks ?? []).filter((g) => g.sessionIds.includes(session.id)).map((g) => <TrackBestCard key={g.key} track={g} currentSession={session.id} />)}
       <div className="card">
         <div className="card-title">Export this session</div>
         <ExportZip label="Export session (zip: CSV, Excel, charts and maps)" prepare={(m) => m.exportOne({ kind: 'track', id: session.id })} />

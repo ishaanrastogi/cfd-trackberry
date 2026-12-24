@@ -1,6 +1,7 @@
 import { db } from './db';
 import type { Modification, PerformanceRun, RunSample, TestDefinition, Trip, TripSample, Vehicle } from '../types';
 import { uid } from '../utils/id';
+import { summarizeSession, type SessionSummary } from '../utils/trackRecords';
 
 export function blankVehicle(): Vehicle {
   const now = Date.now();
@@ -153,14 +154,25 @@ export async function deleteTestDefinition(id: string): Promise<void> {
   await db.testDefinitions.delete(id);
 }
 
-/** Personal best (lowest elapsed) completed run for a vehicle and test. */
-/** Best valid completed run for a test. (The garage was removed, so all runs share one history.) */
+/** Lap times and lengths of every saved track session, read one at a time so GPS lines don't pile up in memory. */
+export async function getTrackSummaries(): Promise<SessionSummary[]> {
+  const out: SessionSummary[] = [];
+  await db.trackSessions.each((s) => { out.push(summarizeSession(s)); });
+  return out;
+}
+
+export async function renameTrack(sessionIds: string[], name: string): Promise<void> {
+  await db.trackSessions.where('id').anyOf(sessionIds).modify({ trackName: name.trim() });
+}
+
+/** Valid completed runs of a test, fastest first. (The garage was removed, so all runs share one history.) */
+export function bestRuns(runs: PerformanceRun[], testId: string): PerformanceRun[] {
+  return runs
+    .filter((r) => r.testId === testId && r.result.completed && r.result.elapsedS != null && r.result.quality.grade !== 'invalid')
+    .sort((a, b) => a.result.elapsedS! - b.result.elapsedS! || a.startedAt - b.startedAt);
+}
+
+/** Best valid completed run for a test. */
 export function personalBest(runs: PerformanceRun[], testId: string): PerformanceRun | null {
-  let best: PerformanceRun | null = null;
-  for (const r of runs) {
-    if (r.testId !== testId || !r.result.completed || r.result.elapsedS == null) continue;
-    if (r.result.quality.grade === 'invalid') continue;
-    if (!best || r.result.elapsedS < (best.result.elapsedS ?? Infinity)) best = r;
-  }
-  return best;
+  return bestRuns(runs, testId)[0] ?? null;
 }

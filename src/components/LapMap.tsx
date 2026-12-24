@@ -1,18 +1,22 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { RouteMap, gateEnds, type GateLine } from './RouteMap';
-import { XYChart } from './Charts';
+import { LapReport } from './DriveReport';
 import { fmtLapTime, lapPoints } from '../utils/laps';
 import { speedFromMs, speedLabel } from '../utils/units';
-import type { SpeedUnit, TrackPoint } from '../types';
+import { findTrack, sameLength, type TrackGroup } from '../utils/trackRecords';
+import { lapLength } from '../utils/driveReport';
+import type { SpeedUnit, TrackPoint, TrackSession } from '../types';
 
 interface LapLike { n: number; timeS: number; startT: number; endT: number; estimated: boolean }
 
 /**
  * Map of one lap, coloured by speed, with the start/finish line marked.
  * Pills switch between laps; the newest lap is shown by default (and after each new lap).
+ * With a session, the lap's report (chart, distance, splits against the track's PB) follows the map.
+ * Memoised: the Track screen redraws many times a second.
  */
-export function LapMap({ gate, finish = null, laps, points, unit, height = 280, showChart = false }: {
-  gate: GateLine; finish?: GateLine | null; laps: LapLike[]; points: TrackPoint[]; unit: SpeedUnit; height?: number; showChart?: boolean;
+export const LapMap = memo(function LapMap({ gate, finish = null, laps, points, unit, height = 280, session, tracks }: {
+  gate: GateLine; finish?: GateLine | null; laps: LapLike[]; points: TrackPoint[]; unit: SpeedUnit; height?: number; session?: TrackSession | null; tracks?: TrackGroup[];
 }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -23,8 +27,14 @@ export function LapMap({ gate, finish = null, laps, points, unit, height = 280, 
   const top = pts.reduce((m, p) => Math.max(m, p.speed), 0);
   const gateMemo = useMemo(() => gate, [gate.lat, gate.lon, gate.heading, gate.widthM]); // eslint-disable-line react-hooks/exhaustive-deps
   const finishMemo = useMemo(() => finish, [finish?.lat, finish?.lon, finish?.heading, finish?.widthM]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pb = useMemo(() => {
+    if (!lap || !tracks) return null;
+    const len = lapLength(points, lap);
+    const g = findTrack(tracks, { gate: gateMemo, finish: finishMemo }, len);
+    return g && sameLength(g.lenM, len) ? g.laps[0] : null;
+  }, [tracks, lap, points, gateMemo, finishMemo]);
   if (!lap) return null;
-  const t0 = pts[0]?.t ?? lap.startT;
+  const isPb = pb != null && session != null && pb.sessionId === session.id && pb.n === lap.n;
   return (
     <div className="col" style={{ gap: 10 }}>
       <div className="lap-pills" role="tablist" aria-label="Choose lap">
@@ -35,7 +45,7 @@ export function LapMap({ gate, finish = null, laps, points, unit, height = 280, 
         ))}
       </div>
       <div className="row-between small">
-        <b>Lap {lap.n} <span className="num">{fmtLapTime(lap.timeS)}</span>{lap.estimated ? <span className="dim"> est.</span> : null}</b>
+        <b>Lap {lap.n} <span className="num">{fmtLapTime(lap.timeS)}</span>{lap.estimated ? <span className="dim"> est.</span> : null} {isPb && <span className="pb-badge">PB</span>}</b>
         <span className="muted">{best && best.n !== lap.n ? <>+{(lap.timeS - best.timeS).toFixed(2)} s to best</> : best?.n === lap.n ? 'Best lap' : null}</span>
       </div>
       {route.length < 2
@@ -43,12 +53,10 @@ export function LapMap({ gate, finish = null, laps, points, unit, height = 280, 
         : offline
           ? <LapSketch points={route} gate={gateMemo} finish={finishMemo} height={height} legend={`top ${Math.round(speedFromMs(top, unit))} ${speedLabel(unit)}`} />
           : <RouteMap key={`lap-${lap.n}-${route.length}`} points={route} gate={gateMemo} finish={finishMemo} height={height} legend={`top ${Math.round(speedFromMs(top, unit))} ${speedLabel(unit)}`} onTilesError={() => setOffline(true)} />}
-      {showChart && route.length > 1 && (
-        <XYChart series={[{ label: 'Speed', points: pts.map((p) => ({ x: (p.t - t0) / 1000, y: speedFromMs(p.speed, unit) })) }]} xLabel="s" yLabel={speedLabel(unit)} height={200} fill />
-      )}
+      {session && session.laps.some((l) => l.n === lap.n) && <LapReport session={session} lapN={lap.n} pb={pb} />}
     </div>
   );
-}
+});
 
 /** Offline fallback (no map tiles, e.g. poor signal at the track): the lap line drawn on its own. */
 function LapSketch({ points, gate, finish, height, legend }: { points: { lat: number; lon: number; speed: number }[]; gate: GateLine; finish: GateLine | null; height: number; legend: string }) {
