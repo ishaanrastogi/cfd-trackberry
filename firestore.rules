@@ -18,7 +18,7 @@ service cloud.firestore {
         && c.keys().hasOnly(['id', 'make', 'model', 'build', 'bhp', 'torqueNm', 'weightKg'])
         && c.keys().hasAll(['id', 'make', 'model', 'build'])
         && text(c.id, 40) && text(c.make, 30) && text(c.model, 40)
-        && c.build in ['stock', 'stage1', 'stage2', 'stage3', 'other']
+        && c.build in ['stock', 'stage1', 'stage1plus', 'stage1half', 'stage2', 'stage2plus', 'stage3', 'stage3plus', 'stage4', 'stage4plus', 'other']
         && optNumber(c, 'bhp', 3000) && optNumber(c, 'torqueNm', 5000) && optNumber(c, 'weightKg', 10000);
     }
     function validCars(l) {

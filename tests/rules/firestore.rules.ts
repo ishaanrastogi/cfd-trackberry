@@ -100,6 +100,7 @@ describe('reading', () => {
 describe('profiles', () => {
   it('only the cars can change, only by their owner, and only sensibly', async () => {
     await updateDoc(doc(ann, 'users', 'ann'), { cars: [car] });
+    for (const build of ['stage1plus', 'stage1half', 'stage4plus']) await updateDoc(doc(ann, 'users', 'ann'), { cars: [{ ...car, build }] });
     await denied(updateDoc(doc(ann, 'users', 'ann'), { username: 'Boss' }));
     await denied(updateDoc(doc(ann, 'users', 'owner'), { cars: [car] }));
     await denied(updateDoc(doc(ann, 'users', 'ann'), { cars: [{ ...car, build: 'stage9' }] }));

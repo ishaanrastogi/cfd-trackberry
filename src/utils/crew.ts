@@ -4,14 +4,21 @@ import type { LapRecord, TrackGroup, TrackLines } from './trackRecords';
 import { sameLength, sameLines } from './trackRecords';
 import { lapPoints } from './laps';
 
-export type Build = 'stock' | 'stage1' | 'stage2' | 'stage3' | 'other';
-export const BUILDS: { value: Build; label: string }[] = [
+/** In order of tune. The values are stored with every car and result, so never rename one. firestore.rules lists them too. */
+export const BUILDS = [
   { value: 'stock', label: 'Stock' },
   { value: 'stage1', label: 'Stage 1' },
+  { value: 'stage1plus', label: 'Stage 1+' },
+  { value: 'stage1half', label: 'Stage 1.5' },
   { value: 'stage2', label: 'Stage 2' },
+  { value: 'stage2plus', label: 'Stage 2+' },
   { value: 'stage3', label: 'Stage 3' },
+  { value: 'stage3plus', label: 'Stage 3+' },
+  { value: 'stage4', label: 'Stage 4' },
+  { value: 'stage4plus', label: 'Stage 4+' },
   { value: 'other', label: 'Other modified' },
-];
+] as const;
+export type Build = (typeof BUILDS)[number]['value'];
 export const buildLabel = (b: Build) => BUILDS.find((x) => x.value === b)?.label ?? b;
 
 export interface CrewCar { id: string; make: string; model: string; build: Build; bhp?: number; torqueNm?: number; weightKg?: number }

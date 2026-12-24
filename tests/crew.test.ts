@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CREW } from '../src/services/config';
 import rules from '../firestore.rules?raw';
-import { carFromForm, cleanInvite, judgeRun, lapQuality, lapsOnTrack, matchCrewTrack, newInviteCode, pickBest, rankResults, resultId, showInvite, usernameProblem, type CrewResult, type CrewTrack } from '../src/utils/crew';
+import { BUILDS, carFromForm, cleanInvite, judgeRun, lapQuality, lapsOnTrack, matchCrewTrack, newInviteCode, pickBest, rankResults, resultId, showInvite, usernameProblem, type CrewResult, type CrewTrack } from '../src/utils/crew';
 import type { PerformanceRun, QualityGrade } from '../src/types';
 import type { TrackGroup } from '../src/utils/trackRecords';
 
@@ -84,6 +84,10 @@ describe('forms', () => {
   });
 });
 
+it('the app and the database rules accept the same builds', () => {
+  const listed = rules.match(/c\.build in \[([^\]]+)\]/)![1].match(/\w+/g);
+  expect(listed).toEqual(BUILDS.map((b) => b.value));
+});
 it('the app and the database rules name the same owner', () => {
   expect(CREW!.ownerUid).toMatch(/^[A-Za-z0-9]{28}$/);
   expect(rules).toContain(`uid() == '${CREW!.ownerUid}'`);
