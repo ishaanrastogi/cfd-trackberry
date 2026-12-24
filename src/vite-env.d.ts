@@ -11,3 +11,11 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Provided by build/lockedApp.ts. */
+declare module 'virtual:locked-app' {
+  /** Address of the encrypted app. */
+  export const payloadUrl: string;
+  /** Opens the app without a passcode. Only in `npm run dev`; always null in a build. */
+  export const startUnlocked: (() => Promise<unknown>) | null;
+}

@@ -41,6 +41,9 @@ jobs:
           # Project sites are served from https://<user>.github.io/<repo>/
           # For a user site (<user>.github.io repo) or a custom domain, set this to "/".
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          # Required: the passcode that opens the app (12+ characters). Repository secret, never committed.
+          # Without it the build stops and the site stays on its current version.
+          APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
           # Optional, browser-exposed keys. Add them under Settings > Secrets and variables > Actions.
           # Restrict each key to your GitHub Pages domain in the provider's dashboard.
           VITE_TOMTOM_API_KEY: ${{ secrets.VITE_TOMTOM_API_KEY }}

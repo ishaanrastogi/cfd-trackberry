@@ -1,0 +1,12 @@
+.lock { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); background: #0a0a0b; color: #f4f4f5; font-family: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; text-align: center; }
+.lock img { width: min(300px, 78vw); height: auto; }
+.lock form { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+.lock label.lock-title { font-size: 16px; color: #c3c5cb; }
+/* 16px or larger, or iPhone Safari zooms in when the box is tapped. */
+.lock input[type='password'] { font: inherit; font-size: 18px; text-align: center; padding: 14px; border-radius: 12px; border: 1px solid #4a4d55; background: #17181b; color: #f4f4f5; }
+.lock input[type='password']:focus-visible, .lock button:focus-visible { outline: 2px solid #f4f4f5; outline-offset: 2px; }
+.lock button { font: inherit; font-size: 16px; font-weight: 700; padding: 14px; border-radius: 12px; border: 0; background: #e6e7ea; color: #0a0a0b; cursor: pointer; }
+.lock button:disabled { opacity: 0.6; }
+.lock .lock-remember { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: #a9acb3; padding: 6px 0; }
+.lock .lock-remember input { width: 18px; height: 18px; accent-color: #e6e7ea; }
+.lock .lock-error { min-height: 20px; margin: 0; font-size: 14px; color: #ff8f8f; }
