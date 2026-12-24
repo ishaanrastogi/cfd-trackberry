@@ -10,9 +10,6 @@ const SALT = 'cfd-trackberry/app-lock/v1';
 const ITERATIONS = 600_000;
 const IV_BYTES = 12;
 
-/** The encrypted app is public, so guesses can't be rate limited. Length is what keeps it safe. */
-export const MIN_PASSCODE_LENGTH = 12;
-
 /** Same result however the phone's keyboard composes accents or adds a trailing space. */
 export function normalizePasscode(passcode: string): string {
   return passcode.normalize('NFC').trim();

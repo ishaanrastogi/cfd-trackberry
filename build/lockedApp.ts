@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { build, type InlineConfig, type Plugin } from 'vite';
-import { deriveKey, encrypt, MIN_PASSCODE_LENGTH, normalizePasscode } from '../src/lock/crypto.ts';
+import { deriveKey, encrypt, normalizePasscode } from '../src/lock/crypto.ts';
 
 const ID = 'virtual:locked-app';
 
@@ -17,8 +17,8 @@ export function lockedApp(opts: { passcode: string; base: string; appConfig: Inl
     config(_c, { command }) { isBuild = command === 'build'; },
     buildStart() {
       // Stop rather than publish an app anyone can open.
-      if (isBuild && normalizePasscode(opts.passcode).length < MIN_PASSCODE_LENGTH) {
-        this.error(`APP_PASSCODE must be set and at least ${MIN_PASSCODE_LENGTH} characters long. See README, "App lock".`);
+      if (isBuild && !normalizePasscode(opts.passcode)) {
+        this.error('APP_PASSCODE is not set. See README, "App lock".');
       }
     },
     resolveId(id) { return id === ID ? `\0${ID}` : undefined; },

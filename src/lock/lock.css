@@ -7,6 +7,7 @@
 .lock input[type='password']:focus-visible, .lock button:focus-visible { outline: 2px solid #f4f4f5; outline-offset: 2px; }
 .lock button { font: inherit; font-size: 16px; font-weight: 700; padding: 14px; border-radius: 12px; border: 0; background: #e6e7ea; color: #0a0a0b; cursor: pointer; }
 .lock button:disabled { opacity: 0.6; }
+.lock .lock-keys { background: none; color: #c3c5cb; font-size: 14px; font-weight: 500; padding: 8px; text-decoration: underline; }
 .lock .lock-remember { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: #a9acb3; padding: 6px 0; }
 .lock .lock-remember input { width: 18px; height: 18px; accent-color: #e6e7ea; }
 .lock .lock-error { min-height: 20px; margin: 0; font-size: 14px; color: #ff8f8f; }

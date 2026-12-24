@@ -6,6 +6,7 @@ import { gunzipSync, strFromU8 } from 'fflate';
 import { payloadUrl, startUnlocked } from 'virtual:locked-app';
 import { decrypt, deriveKey } from './crypto';
 import { forgetKey, loadKey, saveKey } from './keyStore';
+import { countTry, lockoutLeft, resetTries } from './tries';
 
 const root = document.getElementById('root')!;
 
@@ -47,6 +48,7 @@ function showLock() {
       <form>
         <label class="lock-title" for="lock-passcode">Enter the crew passcode</label>
         <input id="lock-passcode" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required aria-describedby="lock-error">
+        <button type="button" id="lock-keys" class="lock-keys">Use number keypad</button>
         <label class="lock-remember"><input id="lock-remember" type="checkbox" checked> Stay unlocked on this phone</label>
         <button type="submit">Unlock</button>
         <p id="lock-error" class="lock-error" role="alert"></p>
@@ -55,20 +57,48 @@ function showLock() {
   const form = root.querySelector('form')!;
   const input = root.querySelector<HTMLInputElement>('#lock-passcode')!;
   const remember = root.querySelector<HTMLInputElement>('#lock-remember')!;
-  const button = root.querySelector('button')!;
+  const button = root.querySelector<HTMLButtonElement>('button[type=submit]')!;
   const error = root.querySelector('#lock-error')!;
+
+  // The full keyboard comes first on purpose: the page shouldn't hint at what the passcode looks like.
+  const keys = root.querySelector<HTMLButtonElement>('#lock-keys')!;
+  keys.addEventListener('click', () => {
+    const numeric = input.inputMode !== 'numeric';
+    input.inputMode = numeric ? 'numeric' : 'text';
+    keys.textContent = numeric ? 'Use full keyboard' : 'Use number keypad';
+    input.blur(); // phones only swap keyboards when the box is focused again
+    input.focus();
+  });
+
+  /** While too many wrong tries are on record, blocks the form and counts down. */
+  function showLockout(): boolean {
+    const left = lockoutLeft();
+    if (!left) return false;
+    const minutes = Math.ceil(left / 60_000);
+    input.value = '';
+    input.disabled = button.disabled = true;
+    error.textContent = `Too many wrong tries. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+    window.setTimeout(() => {
+      if (showLockout()) return;
+      input.disabled = button.disabled = false;
+      error.textContent = '';
+    }, Math.min(left, 15_000));
+    return true;
+  }
+  showLockout();
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (button.disabled) return;
+    if (button.disabled || showLockout()) return;
     button.disabled = true;
     button.textContent = 'Unlocking…';
     error.textContent = '';
     void unlock(input.value, remember.checked).then((message) => {
       if (!message) return;
+      button.textContent = 'Unlock';
+      if (showLockout()) return;
       error.textContent = message;
       button.disabled = false;
-      button.textContent = 'Unlock';
       input.select();
     });
   });
@@ -80,8 +110,10 @@ async function unlock(passcode: string, remember: boolean): Promise<string | nul
   try { file = await fetchPayload(); } catch { return "Couldn't load the app. Check your internet and try again."; }
   let key: CryptoKey;
   try { key = await deriveKey(passcode); } catch { return "This browser can't unlock the app. Open the https link in an up-to-date Safari or Chrome."; }
+  const left = countTry();
   let plain: Uint8Array;
-  try { plain = await decrypt(key, file); } catch { return 'Wrong passcode. Try again.'; }
+  try { plain = await decrypt(key, file); } catch { return `Wrong passcode. ${left} ${left === 1 ? 'try' : 'tries'} left.`; }
+  resetTries();
   if (remember) await saveKey(key);
   start(plain);
   return null;
