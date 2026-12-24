@@ -29,6 +29,8 @@ describe('what may be ranked', () => {
   it('needs a finished run, decent GPS and no downhill', () => {
     expect(judgeRun(run(5), 0.4)).toMatchObject({ ok: true, entry: { timeS: 5, at: 7, slopePct: 0.4 } });
     expect(judgeRun(run(5), null)).toMatchObject({ ok: true, entry: { slopePct: null } });
+    // Real runs start between two GPS points. The database refuses a fraction of a millisecond.
+    expect(judgeRun({ ...run(5), startedAt: 1766500000000.37 }, null)).toMatchObject({ entry: { at: 1766500000000 } });
     expect(judgeRun(run(5), -1.5)).toEqual({ ok: false, reason: 'downhill' });
     expect(judgeRun(run(5, 'poor'), 0)).toEqual({ ok: false, reason: 'weak GPS' });
     expect(judgeRun(run(null, 'good', false), 0).ok).toBe(false);
