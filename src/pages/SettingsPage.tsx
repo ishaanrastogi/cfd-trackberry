@@ -70,7 +70,7 @@ export default function SettingsPage() {
 
   return (
     <div className="page">
-      <div><h1 className="page-title">Settings</h1><div className="page-sub">{APP_NAME}</div></div>
+      <h1 className="page-title">Settings</h1>
 
       {CREW && <div className="list">
         <Link to="/history" className="list-item history-link"><IconHistory width={24} height={24} /><div className="grow"><div className="li-title">History</div><div className="li-sub">Your trips, runs, laps and personal bests</div></div><IconChevron width={18} height={18} /></Link>

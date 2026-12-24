@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useScrollLock } from '../hooks/scroll';
 import { IconInfo, IconWarn, IconX, IconCheck } from './Icons';
 
 export function Tile({ label, value, unit, sub, className }: { label: string; value: ReactNode; unit?: string; sub?: ReactNode; className?: string }) {
@@ -28,6 +29,7 @@ export function EmptyState({ icon, title, children, action }: { icon: ReactNode;
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useScrollLock();
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', h);

@@ -30,12 +30,14 @@ export default function LeaderboardPage() {
   return (
     <div className="page">
       <div>
-        <h1 className="page-title">Leaderboard</h1>
+        <div className="row-between">
+          <h1 className="page-title">Leaderboard</h1>
+          {member && <Link to="/account/share" className="btn btn-primary btn-sm"><IconUpload /> Share my PBs</Link>}
+        </div>
         <div className="page-sub">Times from closed tracks and drag strips only. Never race on public roads.</div>
       </div>
       <CrewAccess />
       {member && <CrewPhotos>
-        <Link to="/account/share" className="btn btn-primary btn-block"><IconUpload /> Share my PBs</Link>
         <div className="tabs" role="tablist">
           {(['tests', 'tracks', 'crew'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'tests' ? 'Tests' : t === 'tracks' ? 'Tracks' : 'Crew'}</button>)}
         </div>
