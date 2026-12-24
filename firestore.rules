@@ -69,6 +69,16 @@ service cloud.firestore {
       allow delete: if signedIn() && (uid() == id || isOwner());
     }
 
+    // Optional profile pictures: one small JPEG each. The owner can remove one.
+    match /photos/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember() && uid() == id
+        && request.resource.data.keys().hasOnly(['jpeg'])
+        && request.resource.data.jpeg is string && request.resource.data.jpeg.size() <= 60000
+        && request.resource.data.jpeg.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+=*');
+      allow delete: if signedIn() && (uid() == id || isOwner());
+    }
+
     // Tracks the owner has approved. The only place a location is stored: never someone's own start line.
     match /tracks/{id} {
       allow read: if isMember();
