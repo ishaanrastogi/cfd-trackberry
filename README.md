@@ -84,6 +84,17 @@ npm run build
 
 This type-checks the code and writes the static site to `dist/`. To build for a GitHub project site locally, use `VITE_BASE_PATH=/<repo-name>/ npm run build`.
 
+### App lock
+
+The published site is a passcode screen plus one encrypted file (`assets/app-*.bin`, AES-256-GCM, key from the passcode with PBKDF2). The app's code and any `VITE_*` keys are inside that file, so nothing useful runs or shows without the passcode.
+
+* **Set or change the passcode:** add or update the `APP_PASSCODE` repository secret (Settings → Secrets and variables → Actions), then run the deploy workflow again. The encrypted file is public, so guesses can't be limited: the longer the passcode, the harder it is to crack.
+* **No passcode, no deploy:** the build stops if the secret is missing, and the site stays on its current version.
+* **Wrong tries:** after 4 wrong passcodes the unlock screen on that device waits 30 minutes, even after a reload (`src/lock/tries.ts`). This stops guessing by hand, not someone who downloads the encrypted file and attacks it on their own computer.
+* **After a change:** each phone asks for the new passcode when it next opens the app online. Trips and runs on the phone are kept. A phone that stays offline keeps its old copy.
+* **Local builds:** put `APP_PASSCODE=...` in `.env.local`. `npm run dev` opens without a passcode.
+* **What it doesn't cover:** the source code in this repository. Anyone who can read the repository can build their own unlocked copy.
+
 ## 6. Create the GitHub repository
 
 1. Sign in at <https://github.com> and click **New repository**.
@@ -129,6 +140,7 @@ Copy `.env.example` to `.env.local` for local development. **Never commit real k
 | Variable | Purpose |
 | --- | --- |
 | `VITE_BASE_PATH` | Base path. The workflow sets it to `/<repo-name>/` automatically. |
+| `APP_PASSCODE` | **Required for a build.** Passcode that opens the published app (see App lock, section 5). |
 | `VITE_TOMTOM_API_KEY` | Optional TomTom key for live traffic. |
 | `VITE_MAPTILER_API_KEY` | Optional MapTiler key that enables the Satellite / Hybrid style. |
 | `VITE_TRAFFIC_PROXY_URL` | Optional proxy that adds a secret server-side (see section 12). |
