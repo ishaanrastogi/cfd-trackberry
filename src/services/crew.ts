@@ -162,7 +162,14 @@ export const watchInvites = (cb: (v: Live<Invite>) => void, err: (e: Error) => v
   live(collection(fb().db, 'invites'), (code, d) => ({ ...(d as Omit<Invite, 'code'>), code }), cb, err);
 
 // Without signal these are queued on the phone and never settle until it is back, so callers don't wait for them.
-export const shareResult = (r: CrewResult) => setDoc(doc(fb().db, 'results', resultId(r)), r);
+/** `replaces` are older entries of the same run under another car, removed in the same step. */
+export function shareResult(r: CrewResult, replaces: CrewResult[] = []): Promise<void> {
+  const { db } = fb();
+  const b = writeBatch(db);
+  replaces.forEach((x) => b.delete(doc(db, 'results', resultId(x))));
+  b.set(doc(db, 'results', resultId(r)), r);
+  return b.commit();
+}
 export const unshareResult = (r: CrewResult) => deleteDoc(doc(fb().db, 'results', resultId(r)));
 export function approveTrack(t: Omit<CrewTrack, 'id'>): Promise<void> {
   // Firestore's own ids are letters and digits only, which the rules rely on.

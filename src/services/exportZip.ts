@@ -3,6 +3,7 @@
  * Everything is built on the phone (no server). The .xlsx files are written directly (an .xlsx is itself a
  * zip of XML files), so no spreadsheet library is needed.
  */
+import { carWithBuild } from '../utils/cars';
 import { zipSync, strToU8 } from 'fflate';
 import { db } from '../database/db';
 import { getRunSamples, getTripSamples } from '../database/repo';
@@ -234,8 +235,8 @@ export async function exportAll(onProgress?: (done: number, total: number) => vo
   for (const r of runs) { Object.assign(files, nest(`${root}/runs/${stamp(r.startedAt)}_${safe(r.testName)}`, runFiles(r, await getRunSamples(r.id)))); await step(); }
   const overview: Sheet[] = [
     { name: 'Trips', rows: table(realTrips.map((t) => ({ name: t.name, started: local(t.startedAt), distance_km: r3(t.distanceM / 1000), time_s: Math.round(t.durationS), avg_kmh: kmh(t.avgSpeed), top_kmh: kmh(t.maxSpeed), folder: `trips/${tripFolder(t)}` }))) },
-    { name: 'Track sessions', rows: table(sessions.map((s) => ({ started: local(s.startedAt), laps: s.laps.length, best_lap_s: r3(s.bestLapS), type: s.finish ? 'sprint' : 'circuit', folder: `track/${stamp(s.startedAt)}_track-session` }))) },
-    { name: 'Runs', rows: table(runs.map((r) => ({ test: r.testName, date: local(r.startedAt), completed: r.result.completed, time_s: r3(r.result.elapsedS), trap_kmh: r3(r.result.trapSpeedKmh), quality: r.result.quality.grade, folder: `runs/${stamp(r.startedAt)}_${safe(r.testName)}` }))) },
+    { name: 'Track sessions', rows: table(sessions.map((s) => ({ started: local(s.startedAt), car: s.car ? carWithBuild(s.car) : '', laps: s.laps.length, best_lap_s: r3(s.bestLapS), type: s.finish ? 'sprint' : 'circuit', folder: `track/${stamp(s.startedAt)}_track-session` }))) },
+    { name: 'Runs', rows: table(runs.map((r) => ({ test: r.testName, car: r.car ? carWithBuild(r.car) : '', date: local(r.startedAt), completed: r.result.completed, time_s: r3(r.result.elapsedS), trap_kmh: r3(r.result.trapSpeedKmh), quality: r.result.quality.grade, folder: `runs/${stamp(r.startedAt)}_${safe(r.testName)}` }))) },
   ];
   files[`${root}/overview.xlsx`] = makeXlsx(overview);
   files[`${root}/README.txt`] = README(`${realTrips.length} trip(s), ${sessions.length} track session(s), ${runs.length} performance run(s).\noverview.xlsx lists everything; open a folder for the full data of one item.`);

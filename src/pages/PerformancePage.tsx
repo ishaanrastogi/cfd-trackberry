@@ -23,6 +23,10 @@ import { novaBus } from '../services/novaBus';
 import { RecalibrateButton } from '../components/RecalibrateButton';
 import type { V3 } from '../utils/fusion';
 import { fmtSpeed } from '../utils/format';
+import { CarPicker } from '../components/CarPicker';
+import { useCars } from '../hooks/cars';
+import { carWithBuild, ofCar } from '../utils/cars';
+import type { CrewCar } from '../utils/crew';
 import type { GpsSample, PerformanceRun, RunMode, TestDefinition } from '../types';
 
 const toPerf = (s: GpsSample): PerfSample & { lat: number; lon: number; altitude: number | null; rawSpeed: number | null; heading: number | null } => ({
@@ -36,7 +40,18 @@ export default function PerformancePage() {
   const navigate = useNavigate();
   const fz = useFusion();
   const customDefs = useLiveQuery(() => db.testDefinitions.toArray(), []) ?? [];
-  const runs = useLiveQuery(() => db.runs.toArray(), []) ?? [];
+  const allRuns = useLiveQuery(() => db.runs.toArray(), []);
+  const { cars, car, ask, choose } = useCars();
+  // Personal bests are kept per car.
+  const runs = useMemo(() => ofCar(allRuns ?? [], cars, car?.id ?? null), [allRuns, cars, car?.id]);
+  /** The car of the run being timed, fixed when it was armed. */
+  const runCar = useRef<CrewCar | null>(null);
+  /** What to start once the car has been picked. */
+  const [asking, setAsking] = useState<((c: CrewCar) => void) | null>(null);
+  const withCar = (start: (c: CrewCar | null) => void) => {
+    if (!ask) { start(car); return; }
+    setAsking(() => (c: CrewCar) => { setAsking(null); choose(c); start(c); });
+  };
   const tests = useMemo(() => [...BUILT_IN_TESTS, ...customDefs], [customDefs]);
 
   const [testId, setTestId] = useState('0-100');
@@ -109,6 +124,7 @@ export default function PerformancePage() {
       id: uid('run_'), vehicleId: null, testId: test.id, testName: test.name, definition: test, mode: runMode,
       startedAt: result.startT ?? Date.now(), result, notes: '',
     };
+    if (runCar.current) run.car = { ...runCar.current };
     const from = (result.startT ?? 0) - 3000;
     const to = (result.endT ?? Date.now()) + 1500;
     if (ADVANCED_TIMING && fz.enabled) {
@@ -120,14 +136,15 @@ export default function PerformancePage() {
     await saveRun(run, src.map((s) => ({ t: s.t, lat: s.lat, lon: s.lon, accuracy: s.accuracy, rawSpeed: s.rawSpeed, speed: s.speed, speedSource: s.speedSource ?? 'gps', heading: s.heading, altitude: s.altitude })));
     setLastRun(run);
     if (settings.novaPerfCallouts && result.completed && result.elapsedS != null) {
-      const prevPb = personalBest(runs, run.testId);
+      const prevPb = personalBest(ofCar(allRuns ?? [], cars, runCar.current?.id ?? null), run.testId);
       const isPb = !prevPb || (prevPb.result.elapsedS ?? Infinity) > result.elapsedS;
       novaSay(novaLines.result(test.name.replace('–', ' to '), result.elapsedS.toFixed(2), isPb && result.quality.grade !== 'invalid'), 'alert');
     }
     toast(result.completed ? `${test.name}: ${result.elapsedS?.toFixed(2)} s saved` : 'Run saved (incomplete)');
   }
 
-  const arm = () => {
+  const arm = (c: CrewCar | null) => {
+    runCar.current = c;
     gps.start();
     if (fz.enabled && fz.access === 'needs-permission') void fz.requestPermission(); // iPhone: needs this tap
     detector.current = new RunDetector(test, analyzeOpts);
@@ -140,13 +157,14 @@ export default function PerformancePage() {
 
   // Nova voice commands: "Hey NOVA, start a test 0 to 100" / "cancel".
   const [voiceArm, setVoiceArm] = useState<string | null>(null);
-  const busState = useRef({ armed, manualRunning, disarm });
-  busState.current = { armed, manualRunning, disarm };
+  const busState = useRef({ armed, manualRunning, disarm, asking });
+  busState.current = { armed, manualRunning, disarm, asking };
   useEffect(() => {
     if (!NOVA_VOICE) return;
     return novaBus.register((c) => {
       const b = busState.current;
       if (c.type === 'cancel') {
+        if (b.asking) { setAsking(null); novaSay(novaLines.cancelled(), 'alert', true); return true; }
         if (!b.armed) return false;
         b.disarm();
         novaSay(novaLines.cancelled(), 'alert', true);
@@ -163,12 +181,16 @@ export default function PerformancePage() {
     if (!voiceArm) return;
     if (voiceArm !== 'current' && test.id !== voiceArm) return; // wait for the test list / selection to catch up
     setVoiceArm(null);
-    arm();
-    // Always confirm a voice-armed test out loud, even with performance call-outs off.
-    if (!settings.novaPerfCallouts) novaSay(novaLines.armed(test.name.replace('–', ' to ')), 'alert', true);
+    if (ask) novaSay(novaLines.whichCar(), 'alert', true);
+    withCar((c) => {
+      arm(c);
+      // Always confirm a voice-armed test out loud, even with performance call-outs off.
+      if (!settings.novaPerfCallouts) novaSay(novaLines.armed(test.name.replace('–', ' to ')), 'alert', true);
+    });
   }, [voiceArm, test.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const manualStart = () => {
+  const manualStart = (c: CrewCar | null) => {
+    runCar.current = c;
     gps.start();
     manualBuf.current = [];
     const last = history.current[history.current.length - 1];
@@ -229,9 +251,9 @@ export default function PerformancePage() {
         </div>
 
         <div className="row arm-row" style={{ marginTop: 12 }}>
-          {mode === 'auto' && !armed && <button className="btn btn-primary btn-lg grow" onClick={arm} disabled={gps.status === 'denied' || gps.status === 'unsupported'}><IconFlag /> ARM AUTO-DETECT</button>}
+          {mode === 'auto' && !armed && <button className="btn btn-primary btn-lg grow" onClick={() => withCar(arm)} disabled={gps.status === 'denied' || gps.status === 'unsupported'}><IconFlag /> ARM AUTO-DETECT</button>}
           {mode === 'auto' && armed && <button className="btn btn-lg grow" onClick={disarm}>CANCEL</button>}
-          {mode === 'manual' && !manualRunning && <button className="btn btn-primary btn-lg grow" onClick={manualStart} disabled={!gpsOk}>START</button>}
+          {mode === 'manual' && !manualRunning && <button className="btn btn-primary btn-lg grow" onClick={() => withCar(manualStart)} disabled={!gpsOk}>START</button>}
           {mode === 'manual' && manualRunning && <button className="btn btn-primary btn-lg grow" onClick={manualStop}>STOP</button>}
           {SHOW_RECALIBRATE && <RecalibrateButton fz={fz} busy={armed || manualRunning} speedMs={fresh && gps.sample ? gps.sample.speed : null} />}
         </div>
@@ -250,6 +272,7 @@ export default function PerformancePage() {
           <div className="card-title" style={{ margin: 0 }}>Select test</div>
           <button className="btn btn-sm btn-ghost" onClick={() => setShowCustom(true)}><IconPlus /> Custom</button>
         </div>
+        {ask && <select className="select" aria-label="Show personal bests for" style={{ marginBottom: 10 }} value={car!.id} disabled={armed || manualRunning} onChange={(e) => choose(cars.find((c) => c.id === e.target.value)!)}>{cars.map((c) => <option key={c.id} value={c.id}>PBs for {carWithBuild(c)}</option>)}</select>}
         <div className="test-grid">
           {tests.map((t) => {
             const p = pbFor(t);
@@ -280,6 +303,7 @@ export default function PerformancePage() {
 
       <p className="tiny dim" style={{ lineHeight: 1.5 }}>{GPS_DISCLAIMER} Typical phone GPS updates about once per second. Runs with gaps, poor accuracy or position-derived speed are flagged.</p>
 
+      {asking && <CarPicker cars={cars} onPick={asking} onClose={() => setAsking(null)} />}
       {showCustom && <CustomTestModal onClose={() => setShowCustom(false)} onSaved={(id) => { setTestId(id); setShowCustom(false); }} />}
     </div>
   );

@@ -13,6 +13,9 @@ import { beep, vibrate } from '../services/alerts';
 import { BUILT_IN_TESTS } from '../utils/performance';
 import { dayPart, findTest, parseCommand, parseTestSpec, spokenTestName, testFromSpec, type NovaCommand } from '../utils/novaCommands';
 import { uid } from '../utils/id';
+import { useCrew } from '../hooks/crew';
+import { lastCar } from '../hooks/cars';
+import { ofCar } from '../utils/cars';
 import { NOVA_CHAT } from '../services/config';
 import { novaChat } from '../services/novaChat';
 import { toast } from './ui';
@@ -38,8 +41,9 @@ export function NovaVoice() {
   const gps = useGps();
   const rec = useTripRecorder();
   const navigate = useNavigate();
-  const ctx = useRef({ s, gps, rec, navigate });
-  ctx.current = { s, gps, rec, navigate };
+  const cars = useCrew().profile?.cars ?? [];
+  const ctx = useRef({ s, gps, rec, navigate, cars });
+  ctx.current = { s, gps, rec, navigate, cars };
   const on = s.novaVoiceCommands && listenSupported();
 
   useEffect(() => {
@@ -134,7 +138,7 @@ export function NovaVoice() {
           if (!c.spec) { say(novaLines.whichTest()); return; }
           const [custom, runs] = await Promise.all([db.testDefinitions.toArray(), db.runs.toArray()]);
           const t = findTest(c.spec, [...BUILT_IN_TESTS, ...custom]);
-          const pb = t ? personalBest(runs, t.id) : null;
+          const pb = t ? personalBest(ofCar(runs, ctx.current.cars, lastCar(ctx.current.cars)?.id ?? null), t.id) : null;
           say(novaLines.best(spokenTestName(t?.name ?? c.spec.label), pb?.result.elapsedS != null ? pb.result.elapsedS.toFixed(2) : null));
           return;
         }

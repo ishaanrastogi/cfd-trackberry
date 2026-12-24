@@ -314,6 +314,7 @@ export const novaLines = {
   best: (test: string, secs: string | null) => secs
     ? by({ engineer: `Your best ${test} is ${secs} seconds.`, flirty: `Your best ${test} is ${secs} seconds. Very impressive.`, charming: `Your best ${test} is ${secs} seconds, darling.` })
     : `No ${test} time yet.`,
+  whichCar: () => 'Which car? Tap it on the screen.',
   whichTest: () => 'Which test? Say, for example, best 0 to 100.',
   whichTestToRun: () => by({ engineer: 'Which test? Say, for example, 0 to 100, or 20 to 80.', flirty: 'Which test, babe? Say 0 to 100, or 20 to 80.', charming: 'Which test, darling? Say 0 to 100, or 20 to 80.' }),
   speedNow: (v: string) => `You're doing ${v}.`,

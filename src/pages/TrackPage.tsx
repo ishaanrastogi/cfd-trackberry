@@ -17,7 +17,11 @@ import { useSettings } from '../hooks/settings';
 import { Speedometer } from '../components/Speedometer';
 import { GMeter } from '../components/GMeter';
 import { Banner, Modal, toast } from '../components/ui';
-import { IconFlag, IconWarn } from '../components/Icons';
+import { IconCar, IconFlag, IconWarn } from '../components/Icons';
+import { CarPicker } from '../components/CarPicker';
+import { useCars } from '../hooks/cars';
+import { carIdOf, carWithBuild, tracksOfCar } from '../utils/cars';
+import type { CrewCar } from '../utils/crew';
 import { TRACK_TEXT } from '../components/SafetyNotice';
 import { LapTimer, fmtLapTime, type Lap } from '../utils/laps';
 import { novaLines, novaSay } from '../services/nova';
@@ -61,7 +65,13 @@ export default function TrackPage() {
   const [, tick] = useState(0);
   const lapStartWall = useRef<number | null>(null);
   // Current session: GPS line + laps, saved to History after every lap and when leaving.
-  const session = useRef<{ id: string; startedAt: number; points: TrackPoint[]; imu?: ImuBuf } | null>(null);
+  const session = useRef<{ id: string; startedAt: number; points: TrackPoint[]; imu?: ImuBuf; car?: CrewCar } | null>(null);
+  const { cars, car, ask, choose } = useCars();
+  const carsRef = useRef(cars);
+  carsRef.current = cars;
+  const [asking, setAsking] = useState(false);
+  /** The car of this session. Undefined until it is picked. */
+  const [sessionCar, setSessionCar] = useState<CrewCar | undefined>();
   const [points, setPoints] = useState<TrackPoint[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
   // Best laps: earlier sessions are read when a session starts; the current one is added after every lap.
@@ -81,6 +91,7 @@ export default function TrackPage() {
       endedAt: lt.laps[lt.laps.length - 1].endT, gate: { ...lt.gate }, finish: lt.finish ? { ...lt.finish } : null, laps: lt.laps.map((l) => ({ ...l })),
       points: ss.points.slice(), bestLapS: best ? best.timeS : null,
     };
+    if (ss.car) rec.car = { ...ss.car };
     const imu = packTrackImu(ss.imu);
     if (imu) rec.imu = imu;
     const known = findTrack(groupTracks(pastRef.current.filter((x) => x.id !== rec.id)), { gate: rec.gate, finish: rec.finish ?? null }, lapLength(rec.points, rec.laps[0]));
@@ -141,7 +152,8 @@ export default function TrackPage() {
       if (session.current) setPoints(session.current.points.slice());
       // A record only when it beats every earlier lap here, including laps from other days.
       const len = session.current ? lapLength(session.current.points, ev.lap) : null;
-      const before = findTrack(groupTracks(pastRef.current.filter((x) => x.id !== session.current?.id)), { gate: lt.gate, finish: lt.finish }, len);
+      const mine = carIdOf(session.current ?? {}, carsRef.current);
+      const before = findTrack(tracksOfCar(groupTracks(pastRef.current.filter((x) => x.id !== session.current?.id)), carsRef.current, mine), { gate: lt.gate, finish: lt.finish }, len);
       const newPb = !!before && ev.best && ev.lap.timeS < before.laps[0].timeS;
       if (newPb) toast(`New personal best: ${fmtLap(ev.lap.timeS)}`);
       void saveSession();
@@ -161,8 +173,19 @@ export default function TrackPage() {
     timer.current = new LapTimer(layout.start, 15, layout.finish);
     // Sensor fusion: place line crossings using the speed profile between GPS fixes.
     timer.current.timeRefiner = (t0, t1, f) => fz.engine.crossingTime(t0, t1, f);
-    session.current = { id: uid('trk_'), startedAt: Date.now(), points: firstPoint ? [firstPoint] : [] };
+    // With more than one car the timer still arms straight away, so no lap is lost while the driver picks.
+    const only = ask ? undefined : car ?? undefined;
+    session.current = { id: uid('trk_'), startedAt: Date.now(), points: firstPoint ? [firstPoint] : [], car: only };
+    setSessionCar(only);
+    setAsking(ask);
     resetRun();
+  };
+
+  const pickCar = (c: CrewCar) => {
+    choose(c);
+    if (session.current) session.current.car = c;
+    setSessionCar(c); setAsking(false);
+    void saveSession(); // laps already driven get the car too
   };
 
   // Lines drawn earlier are remembered: arm the timer with them when the tab opens.
@@ -184,6 +207,7 @@ export default function TrackPage() {
     await saveSession();
     update({ trackLayout: null });
     timer.current = null; session.current = null;
+    setSessionCar(undefined); setAsking(false);
     resetRun();
     toast('Lines cleared');
   };
@@ -192,7 +216,7 @@ export default function TrackPage() {
     const id = await saveSession();
     // Keep the saved lines armed for the next session.
     if (settings.trackLayout) armLayout(settings.trackLayout);
-    else { timer.current = null; session.current = null; resetRun(); }
+    else { timer.current = null; session.current = null; setSessionCar(undefined); setAsking(false); resetRun(); }
     toast(id ? 'Session saved to History' : 'Session ended (no laps to save)');
   };
 
@@ -213,7 +237,8 @@ export default function TrackPage() {
   const last = laps[laps.length - 1] ?? null;
   const current = lapStartWall.current ? (Date.now() - lapStartWall.current) / 1000 : null;
   const u = settings.speedUnit;
-  const tracks = useMemo(() => groupTracks([...past.filter((x) => x.id !== saved?.id), ...(saved ? [summarizeSession(saved)] : [])]), [past, saved]);
+  const carId = carIdOf({ car: sessionCar }, cars);
+  const tracks = useMemo(() => tracksOfCar(groupTracks([...past.filter((x) => x.id !== saved?.id), ...(saved ? [summarizeSession(saved)] : [])]), cars, carId), [past, saved, cars, carId]);
   const lastLen = useMemo(() => (saved ? lapLength(saved.points, saved.laps[saved.laps.length - 1]) : null), [saved]);
   const lines = timer.current ? { gate: timer.current.gate, finish: timer.current.finish } : null;
   const track = lines ? findTrack(tracks, lines, lastLen) : null;
@@ -239,6 +264,7 @@ export default function TrackPage() {
             <div className="center"><div className="tile-label">Best</div><div className="num track-sm">{fmtLap(best?.timeS ?? null)}</div></div>
             <div className="center"><div className="tile-label">Delta</div><div className={`num track-sm ${lastDelta == null ? '' : lastDelta <= 0 ? 'quality-good' : 'quality-poor'}`}>{lastDelta == null ? '--' : `${lastDelta > 0 ? '+' : ''}${lastDelta.toFixed(2)}`}</div></div>
           </div>
+          {ask && timer.current && <button className={`btn btn-block ${sessionCar ? 'btn-ghost' : ''}`} onClick={() => setAsking(true)}><IconCar /> {sessionCar ? carWithBuild(sessionCar) : 'CHOOSE YOUR CAR'}</button>}
           <button className="btn btn-primary btn-lg btn-block" onClick={() => setPicker(true)}><IconFlag /> {timer.current ? 'EDIT LINES ON MAP' : 'MARK LINES ON MAP'}</button>
           <div className="row" style={{ gap: 8 }}>
             <button className="btn btn-sm grow" onClick={setGate}>{timer.current ? 'Reset line here' : 'Set line where I am'}</button>
@@ -297,6 +323,8 @@ export default function TrackPage() {
           onClose={() => setPicker(false)}
         />
       )}
+
+      {ack && asking && !picker && <CarPicker cars={cars} onPick={pickCar} onClose={() => setAsking(false)} note={sessionCar ? undefined : 'Laps are timed either way. Without a car they can’t count towards a personal best or be shared until you choose one.'} />}
 
       {!ack && (
         <Modal title="Track mode" onClose={() => setAck(true)}>
