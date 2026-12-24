@@ -5,6 +5,8 @@ import {
 } from 'chart.js';
 import { Line, Bar } from 'react-chartjs-2';
 import { useSettings } from '../hooks/settings';
+import { niceRange, type TracePoint } from '../utils/driveReport';
+import { speedFromMs, speedLabel } from '../utils/units';
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler, BarElement);
 void TimeScale;
@@ -47,6 +49,67 @@ export function XYChart({ series, xLabel, yLabel, height = 240, yMin, fill = fal
     },
   }), [series.length, xLabel, yLabel, yMin, pal]);
   if (!series.some((s) => s.points.length)) return <div className="muted small center" style={{ padding: 20 }}>No data to chart.</div>;
+  return <div className="chart-box" style={{ height }}><Line data={data} options={options} /></div>;
+}
+
+/** Speed, height, acceleration: colour-blind-checked against each theme's card. */
+const DRIVE_COLORS = {
+  dark: { speed: '#4a94ee', height: '#12a594', accel: '#e07b2e' },
+  light: { speed: '#2a78d6', height: '#0d9488', accel: '#d9730d' },
+};
+
+/**
+ * Speed, height and acceleration over time in one chart. Each has its own scale in its own colour;
+ * all scales have four equal steps, so they share the same grid lines.
+ */
+export function DriveChart({ trace, hasHeight, speedRange, height = 270 }: { trace: TracePoint[]; hasHeight: boolean; /** Fixed speed axis in m/s, e.g. the test's own range. */ speedRange?: [number, number]; height?: number }) {
+  const { settings, resolvedTheme } = useSettings();
+  const u = settings.speedUnit;
+  const pal = PALETTES[resolvedTheme], col = DRIVE_COLORS[resolvedTheme];
+  const [lo, hi] = speedRange ?? [undefined, undefined];
+  const data: ChartData<'line', { x: number; y: number }[]> = useMemo(() => {
+    const line = (label: string, yAxisID: string, color: string, borderWidth: number, get: (p: TracePoint) => number | null) => ({
+      label, yAxisID, borderColor: color, backgroundColor: color, borderWidth, pointRadius: 0, pointHitRadius: 8, tension: 0, parsing: false as const,
+      data: trace.flatMap((p) => { const y = get(p); return y == null ? [] : [{ x: p.x, y }]; }),
+    });
+    return {
+      datasets: [
+        line(`Speed (${speedLabel(u)})`, 'speed', col.speed, 2.5, (p) => speedFromMs(p.speed, u)),
+        ...(hasHeight ? [line('Height (m)', 'height', col.height, 2, (p) => p.height)] : []),
+        line('Acceleration (g)', 'accel', col.accel, 1.75, (p) => p.accel),
+      ],
+    };
+  }, [trace, hasHeight, u, col]);
+  const options: ChartOptions<'line'> = useMemo(() => {
+    const v = trace.map((p) => speedFromMs(p.speed, u));
+    // A test ends at its target speed; ignore the hair over it that interpolation leaves.
+    const target = hi ? speedFromMs(hi, u) : 0, vMax = Math.max(...v);
+    const speed = niceRange(lo != null ? speedFromMs(lo, u) : Math.min(...v), target && vMax < target * 1.01 ? target : vMax);
+    const a = trace.map((p) => p.accel ?? 0);
+    const accel = niceRange(Math.min(-0.5, ...a), Math.max(1.5, ...a));
+    // Height is centred on the start; at least ±8 m, so GPS height noise doesn't look like hills.
+    const top = Math.max(8, ...trace.map((p) => Math.abs(p.height ?? 0)));
+    const hr = niceRange(0, top * 2), half = hr.step * 2;
+    const axis = (r: { min: number; max: number; step: number }, color: string, position: 'left' | 'right', grid: boolean) => ({
+      type: 'linear' as const, position, min: r.min, max: r.max,
+      ticks: { color, stepSize: r.step, padding: 4, font: { size: 11, weight: 600 as const } },
+      grid: { color: pal.grid, drawOnChartArea: grid, drawTicks: false }, border: { color: pal.border },
+    });
+    return {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false, axis: 'x' },
+      plugins: {
+        legend: { labels: { boxWidth: 9, boxHeight: 9, usePointStyle: true, pointStyle: 'circle', color: pal.text, padding: 12 } },
+        tooltip: { callbacks: { title: (items) => `${(items[0]?.parsed.x ?? 0).toFixed(2)} s`, label: (c) => `${c.dataset.label}: ${(c.parsed.y ?? 0).toFixed(c.dataset.yAxisID === 'accel' ? 2 : 1)}` } },
+      },
+      scales: {
+        x: { type: 'linear', min: 0, max: trace[trace.length - 1]?.x, ticks: { color: pal.text, maxTicksLimit: 6, callback: (t) => `${Math.round(Number(t) * 10) / 10}s` }, grid: { color: pal.grid }, border: { color: pal.border } },
+        speed: axis(speed, col.speed, 'right', true),
+        accel: axis(accel, col.accel, 'left', false),
+        ...(hasHeight ? { height: axis({ min: -half, max: half, step: hr.step }, col.height, 'left', false) } : {}),
+      },
+    };
+  }, [trace, hasHeight, u, lo, hi, pal, col]);
   return <div className="chart-box" style={{ height }}><Line data={data} options={options} /></div>;
 }
 

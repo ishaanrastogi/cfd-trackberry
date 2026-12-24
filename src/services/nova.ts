@@ -255,7 +255,12 @@ export const novaLines = {
     flirty: "Run aborted. That's okay, babe. Come back to a stop and we'll go again.",
     charming: "Run aborted. No harm done, darling. Stop and we'll go again.",
   }),
-  lap: (n: number, time: string, delta: string | null, best: boolean) =>
+  lap: (n: number, time: string, delta: string | null, best: boolean, pb = false) =>
+    pb ? by({
+      engineer: sirify(`Lap ${n}, ${time}. That's a new personal best on this track. Brilliant, {sir}.`),
+      flirty: `Lap ${n}, ${time}. New personal best on this track! Okay, I'm impressed.`,
+      charming: `Lap ${n}, ${time}. A new personal best on this track, darling. Brilliant.`,
+    }) :
     best ? by({
       engineer: sirify(`Lap ${n}, ${time}. Fastest lap. Great job, {sir}, keep it up.`),
       flirty: `Lap ${n}, ${time}. Fastest lap! You're making my heart race.`,

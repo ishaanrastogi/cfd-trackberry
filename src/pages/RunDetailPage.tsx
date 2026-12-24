@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
-import { deleteRun, getRunSamples, personalBest } from '../database/repo';
+import { bestRuns, deleteRun, getRunSamples } from '../database/repo';
 import { useSettings } from '../hooks/settings';
 import { XYChart } from '../components/Charts';
+import { BestList, RunReport, runRows } from '../components/DriveReport';
 import { ResultCard } from '../components/ResultCard';
 import { RouteMap } from '../components/RouteMap';
 import { Banner, EmptyState, Modal, QualityChip, Tile, toast } from '../components/ui';
@@ -61,7 +62,8 @@ export default function RunDetailPage() {
   const { run, samples, allRuns } = data;
   const r = run.result;
   const u = settings.speedUnit;
-  const pb = personalBest(allRuns, run.testId);
+  const best = bestRuns(allRuns, run.testId);
+  const pb = best[0] ?? null;
   const isPb = pb?.id === run.id;
   const t0 = r.startT ?? samples[0]?.t ?? run.startedAt;
   const chartSamples = samples.map((s) => ({ t: s.t, speed: s.speed }));
@@ -92,6 +94,11 @@ export default function RunDetailPage() {
       </div>
 
       {!r.completed && <Banner kind="warn"><strong>Incomplete run.</strong> {r.failureReason}</Banner>}
+
+      <div className="card">
+        <div className="card-title">{isPb ? 'Your best run' : 'Run report'}</div>
+        <RunReport run={run} pb={pb} fallback={<div className="small muted">Not enough GPS samples were saved to chart this run.</div>} />
+      </div>
 
       <div className="tiles">
         <Tile label="Elapsed" value={r.elapsedS != null ? r.elapsedS.toFixed(2) : '--'} unit={r.uncertaintyS != null ? `s ±${r.uncertaintyS.toFixed(2)}` : 's'} sub={r.fusion?.mode ? timingNote(r) : r.startEstimated || r.endEstimated ? `${[r.startEstimated && 'start', r.endEstimated && 'finish'].filter(Boolean).join(' & ')} interpolated (est.)` : 'sample timestamps'} />
@@ -125,18 +132,21 @@ export default function RunDetailPage() {
         {r.quality.issues.length > 0 && <ul className="small muted" style={{ margin: '10px 0 0', paddingLeft: 18 }}>{r.quality.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
       </div>
 
-      {r.splits.length > 0 && (
+      {best.length > 1 && (
         <div className="card">
-          <div className="card-title">Splits</div>
-          <table className="split-table"><thead><tr><th>Split</th><th className="num">Time</th><th></th></tr></thead><tbody>
-            {r.splits.map((s) => <tr key={s.label}><td>{s.label}</td><td className="num">{s.elapsedS.toFixed(2)} s</td><td className="tiny dim">{s.estimated ? 'est.' : ''}</td></tr>)}
-          </tbody></table>
+          <div className="card-title">Best runs · {run.testName}</div>
+          <BestList rows={runRows(best, run.id)} />
         </div>
       )}
 
-      <div className="card"><div className="card-title">Speed vs time</div><XYChart series={[{ label: 'Speed', points: speedTime(chartSamples, t0, u) }]} xLabel="s" yLabel={speedLabel(u)} fill /></div>
-      <div className="card"><div className="card-title">Speed vs distance</div><XYChart series={[{ label: 'Speed', points: speedDistance(chartSamples, t0, u) }]} xLabel="m" yLabel={speedLabel(u)} /></div>
-      <div className="card"><div className="card-title">Acceleration vs time</div><XYChart series={[{ label: 'Accel', points: accelTime(chartSamples, t0) }]} xLabel="s" yLabel="g" /><div className="tiny dim">Raw sample-to-sample acceleration; noisy at low GPS rates.</div></div>
+      <details className="more">
+        <summary>More charts</summary>
+        <div className="more-body">
+          <div><div className="card-title">Speed vs time</div><XYChart series={[{ label: 'Speed', points: speedTime(chartSamples, t0, u) }]} xLabel="s" yLabel={speedLabel(u)} fill /></div>
+          <div><div className="card-title">Speed vs distance</div><XYChart series={[{ label: 'Speed', points: speedDistance(chartSamples, t0, u) }]} xLabel="m" yLabel={speedLabel(u)} /></div>
+          <div><div className="card-title">Acceleration vs time</div><XYChart series={[{ label: 'Accel', points: accelTime(chartSamples, t0) }]} xLabel="s" yLabel="g" /><div className="tiny dim">Raw sample-to-sample acceleration; noisy at low GPS rates.</div></div>
+        </div>
+      </details>
       {samples.length > 1 && <RouteMap points={samples.map((s) => ({ lat: s.lat, lon: s.lon, speed: s.speed }))} height={200} />}
 
       {r.completed && (
@@ -176,7 +186,7 @@ export default function RunDetailPage() {
       />
 
       <div className="row">
-        <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '' }))), `trackberry-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
+        <button className="btn grow" onClick={() => downloadText(toCsv(samples.map((s) => ({ time_iso: new Date(s.t).toISOString(), t_rel_s: ((s.t - t0) / 1000).toFixed(3), lat: s.lat, lon: s.lon, accuracy_m: s.accuracy, raw_speed_ms: s.rawSpeed ?? '', speed_ms: s.speed, speed_source: s.speedSource, heading: s.heading ?? '', altitude_m: s.altitude ?? '' }))), `trackberry-run-${run.id}.csv`, 'text/csv')}><IconDownload /> CSV</button>
         <button className="btn grow" onClick={() => downloadText(JSON.stringify({ app: "CFD TRACKBERRY", run, samples: samples.map(({ seq: _s, ...x }) => x) }, null, 2), `trackberry-run-${run.id}.json`, 'application/json')}><IconDownload /> JSON</button>
         <Link className="btn grow" to={`/history/compare?ids=${run.id}${pb && pb.id !== run.id ? ',' + pb.id : ''}`}>Compare</Link>
       </div>

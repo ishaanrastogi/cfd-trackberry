@@ -105,7 +105,7 @@ export function sensorGSeries(m: RunImu): GPoint[] | null {
 }
 
 /** Average G in [t − half, t + half] (sorted series). */
-function gAround(series: GPoint[], t: number, half: number): { lon: number; lat: number } | null {
+export function gAround(series: GPoint[], t: number, half: number): { lon: number; lat: number } | null {
   let lo = 0, hi = series.length;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (series[mid].t < t - half) lo = mid + 1; else hi = mid; }
   let s1 = 0, s2 = 0, n = 0;

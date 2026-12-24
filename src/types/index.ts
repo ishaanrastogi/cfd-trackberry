@@ -282,6 +282,8 @@ export interface RunSample {
   speed: number;
   speedSource: SpeedSource;
   heading: number | null;
+  /** Metres above sea level (missing on runs saved before height was recorded). */
+  altitude?: number | null;
 }
 
 // ---------------- Settings ----------------
@@ -356,7 +358,7 @@ export interface TrackGate { lat: number; lon: number; heading: number; widthM: 
 export interface TrackLayout { start: TrackGate; finish: TrackGate | null; savedAt: number }
 
 /** A Track-tab session: the start/finish gate, every lap and the GPS line (for lap maps). */
-export interface TrackPoint { t: number; lat: number; lon: number; speed: number; accuracy: number }
+export interface TrackPoint { t: number; lat: number; lon: number; speed: number; accuracy: number; altitude?: number | null }
 export interface TrackSession {
   id: string;
   name: string;
@@ -368,6 +370,8 @@ export interface TrackSession {
   laps: { n: number; timeS: number; startT: number; endT: number; estimated: boolean }[];
   points: TrackPoint[];
   bestLapS: number | null;
+  /** Name given to this track; every session on the same track shares it. */
+  trackName?: string;
   /** Motion-sensor data for the session (recorded when sensor fusion is on), ~20 Hz. */
   imu?: RunImu;
 }

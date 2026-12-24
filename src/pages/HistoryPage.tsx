@@ -2,11 +2,15 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
-import { deleteTrip, personalBest } from '../database/repo';
+import { bestRuns, deleteTrip, personalBest } from '../database/repo';
+import { useTracks } from '../hooks/tracks';
+import { BestList, runRows } from '../components/DriveReport';
+import { TrackBestCard } from '../components/TrackBestCard';
+import { trackLabel, type TrackGroup } from '../utils/trackRecords';
 import { useSettings } from '../hooks/settings';
 import { BarChart, XYChart } from '../components/Charts';
 import { Banner, EmptyState, QualityChip, Tile, toast } from '../components/ui';
-import { IconDownload, IconFlag, IconHistory, IconRoute } from '../components/Icons';
+import { IconDownload, IconFlag, IconHistory, IconRoute, IconTrophy } from '../components/Icons';
 import { BUILT_IN_TESTS } from '../utils/performance';
 import { fmtLapTime } from '../utils/laps';
 import { fmtDate, fmtDateTime, fmtDistance, fmtDuration, fmtSpeed } from '../utils/format';
@@ -14,7 +18,7 @@ import { downloadText, toCsv } from '../utils/csv';
 import type { PerformanceRun } from '../types';
 import { Footer } from '../components/Layout';
 
-type Tab = 'trips' | 'track' | 'runs' | 'analytics';
+type Tab = 'bests' | 'trips' | 'track' | 'runs' | 'analytics';
 
 export default function HistoryPage() {
   const [tab, setTab] = useState<Tab>('trips');
@@ -26,6 +30,7 @@ export default function HistoryPage() {
   const runs = useLiveQuery(() => db.runs.orderBy('startedAt').reverse().toArray(), []);
   const customDefs = useLiveQuery(() => db.testDefinitions.toArray(), []) ?? [];
   const tests = [...BUILT_IN_TESTS, ...customDefs];
+  const tracks = useTracks();
 
   const inRange = (ts: number) => {
     if (from && ts < new Date(from + 'T00:00:00').getTime()) return false;
@@ -67,10 +72,10 @@ export default function HistoryPage() {
         <div className="page-sub">Trips, performance runs and analytics — stored on this device.</div>
       </div>
       <div className="tabs" role="tablist">
-        {(['trips', 'track', 'runs', 'analytics'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'trips' ? `Trips (${fTrips.length})` : t === 'track' ? `Track (${fSessions.length})` : t === 'runs' ? `Runs (${fRuns.length})` : 'Analytics'}</button>)}
+        {(['trips', 'bests', 'track', 'runs', 'analytics'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'bests' ? 'Bests' : t === 'trips' ? `Trips (${fTrips.length})` : t === 'track' ? `Track (${fSessions.length})` : t === 'runs' ? `Runs (${fRuns.length})` : 'Analytics'}</button>)}
       </div>
 
-      <details className="more">
+      {tab !== 'bests' && <details className="more">
         <summary>Filters{testFilter !== 'all' || from || to ? ' · on' : ''}</summary>
         <div className="more-body form-grid">
         <div className="field full"><label>Test type</label>
@@ -82,7 +87,7 @@ export default function HistoryPage() {
         <div className="field"><label>From</label><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="field"><label>To</label><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         </div>
-      </details>
+      </details>}
 
       {drafts.length > 0 && tab === 'trips' && (
         <Banner kind="warn">
@@ -98,32 +103,55 @@ export default function HistoryPage() {
       )}
 
       {tab === 'trips' && <TripsList trips={fTrips} onExport={exportTrips} />}
-      {tab === 'track' && <SessionsList sessions={fSessions} />}
-      {tab === 'runs' && <RunsList runs={fRuns} onExport={exportRuns} />}
+      {tab === 'bests' && <Bests runs={runs} tracks={tracks} />}
+      {tab === 'track' && <SessionsList sessions={fSessions} tracks={tracks ?? []} />}
+      {tab === 'runs' && <RunsList runs={fRuns} allRuns={runs ?? []} onExport={exportRuns} />}
       {tab === 'analytics' && <Analytics runs={fRuns} testFilter={testFilter} tests={tests} />}
       <Footer />
     </div>
   );
 }
 
-function SessionsList({ sessions }: { sessions: import('../types').TrackSession[] }) {
+/** Personal bests: every test you've completed and every track you've driven. */
+function Bests({ runs, tracks }: { runs: PerformanceRun[] | undefined; tracks: TrackGroup[] | undefined }) {
+  if (!runs || !tracks) return <div className="muted">Loading…</div>;
+  // Built from the runs themselves, so a deleted custom test keeps its records.
+  const testIds = [...new Set([...BUILT_IN_TESTS.map((t) => t.id), ...runs.map((r) => r.testId)])];
+  const byTest = testIds.map((id) => ({ id, best: bestRuns(runs, id) })).filter((x) => x.best.length);
+  if (!byTest.length && !tracks.length) return <EmptyState icon={<IconTrophy />} title="No personal bests yet" action={<Link className="btn btn-primary" to="/performance">Run a test</Link>}>Complete a test or a lap on the Track tab. Your best times are kept here for every test and every track.</EmptyState>;
+  return (
+    <>
+      {byTest.map(({ id, best }) => (
+        <div key={id} className="card">
+          <div className="row-between"><div className="card-title" style={{ margin: 0 }}>{best[0].testName}</div><span className="small muted">{best.length} run{best.length === 1 ? '' : 's'}</span></div>
+          <BestList rows={runRows(best)} />
+        </div>
+      ))}
+      {tracks.map((g) => <TrackBestCard key={g.key} track={g} />)}
+    </>
+  );
+}
+
+function SessionsList({ sessions, tracks }: { sessions: import('../types').TrackSession[]; tracks: TrackGroup[] }) {
   const { settings } = useSettings();
   if (!sessions.length) return <EmptyState icon={<IconFlag />} title="No track sessions yet" action={<Link className="btn btn-primary" to="/track">Open Track</Link>}>Set a start/finish line on the Track tab. Every lap is saved here with a map of your line.</EmptyState>;
-  const allBest = Math.min(...sessions.map((x) => x.bestLapS ?? Infinity));
   return (
     <div className="list">
       {sessions.map((x) => {
+        const track = tracks.find((g) => g.sessionIds.includes(x.id));
+        const isPb = tracks.some((g) => g.laps[0].sessionId === x.id);
         const top = x.points.reduce((m, p) => Math.max(m, p.speed), 0);
         return (
           <Link key={x.id} to={`/history/track/${x.id}`} className="list-item">
             <IconFlag width={22} height={22} className="red" />
             <div className="grow">
               <div className="li-title">{fmtDateTime(x.startedAt)}</div>
+              {track?.name && <div className="li-sub">{trackLabel(track)}</div>}
               <div className="li-sub num">{x.laps.length} lap{x.laps.length === 1 ? '' : 's'} · top {fmtSpeed(top, settings.speedUnit)}</div>
             </div>
             <div className="li-right">
               <div className="num" style={{ fontWeight: 800 }}>{fmtLapTime(x.bestLapS)}</div>
-              <div className="tiny dim">{x.bestLapS != null && x.bestLapS === allBest ? 'best ever' : 'best lap'}</div>
+              {isPb ? <span className="pb-badge">PB</span> : <div className="tiny dim">best lap</div>}
             </div>
           </Link>
         );
@@ -162,7 +190,7 @@ function TripsList({ trips, onExport }: { trips: import('../types').Trip[]; onEx
   );
 }
 
-function RunsList({ runs, onExport }: { runs: PerformanceRun[]; onExport: (f: 'csv' | 'json') => void }) {
+function RunsList({ runs, allRuns, onExport }: { runs: PerformanceRun[]; /** Unfiltered, so a date filter can't hand out the PB badge. */ allRuns: PerformanceRun[]; onExport: (f: 'csv' | 'json') => void }) {
   const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
   if (!runs.length) return <EmptyState icon={<IconFlag />} title="No performance runs" action={<Link className="btn btn-primary" to="/performance">Run a test</Link>}>Arm a test on a closed, legal track to record your first run.</EmptyState>;
@@ -178,7 +206,7 @@ function RunsList({ runs, onExport }: { runs: PerformanceRun[]; onExport: (f: 'c
       <div className="tiny dim">Tick up to 6 runs to compare.</div>
       <div className="list">
         {runs.map((r) => {
-          const pb = personalBest(runs, r.testId);
+          const pb = personalBest(allRuns, r.testId);
           return (
             <div key={r.id} className="list-item">
               <input type="checkbox" checked={selected.includes(r.id)} onChange={() => toggle(r.id)} aria-label="Select for comparison" style={{ width: 20, height: 20, accentColor: 'var(--red)' }} />
