@@ -147,6 +147,30 @@ describe('results', () => {
   });
 });
 
+describe('profile pictures', () => {
+  const jpeg = `data:image/jpeg;base64,${'Ab+/'.repeat(10_000)}==`;
+  it('are small JPEGs, set only by their own member and seen only by members', async () => {
+    const put = (db: Firestore, id: string, d: unknown) => setDoc(doc(db, 'photos', id), d as object);
+    await put(ann, 'ann', { jpeg });
+    expect((await getDocs(collection(owner, 'photos'))).size).toBe(1);
+    await denied(getDocs(collection(stranger, 'photos')));
+    await denied(getDoc(doc(anon, 'photos', 'ann')));
+    await denied(put(stranger, 'stranger', { jpeg }));
+    await denied(put(ann, 'owner', { jpeg }));
+    await denied(put(owner, 'ann', { jpeg }));
+    await denied(put(ann, 'ann', { jpeg: `data:image/jpeg;base64,${'A'.repeat(60_000)}` }));
+    await denied(put(ann, 'ann', { jpeg: 'https://example.com/me.jpg' }));
+    await denied(put(ann, 'ann', { jpeg: 'data:image/svg+xml;base64,AAAA' }));
+    await denied(put(ann, 'ann', { jpeg, note: 'x' }));
+  });
+  it('can be removed by that member or the owner, also when there is none', async () => {
+    await setDoc(doc(ann, 'photos', 'ann'), { jpeg });
+    await denied(deleteDoc(doc(stranger, 'photos', 'ann')));
+    await deleteDoc(doc(owner, 'photos', 'ann'));
+    await deleteDoc(doc(ann, 'photos', 'ann'));
+  });
+});
+
 it('nothing else can be written', async () => {
   await denied(setDoc(doc(owner, 'other', 'x'), { a: 1 }));
   await deleteApp(owner.app);

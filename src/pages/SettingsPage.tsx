@@ -191,7 +191,7 @@ export default function SettingsPage() {
             <div className="card-title" style={{ margin: 0 }}>Privacy</div>
             <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
               <li>No analytics, no tracking. Your location history never leaves this device unless you export it.</li>
-              {CREW && <li>If you join the crew, your username, cars and the times you choose to share are stored with Google Firebase, where the crew can see them. Your email is stored there too, only for signing in. Trips, maps and routes are never sent.</li>}
+              {CREW && <li>If you join the crew, your username, picture (if you add one), cars and the times you choose to share are stored with Google Firebase, where the crew can see them. Your email is stored there too, only for signing in. Trips, maps and routes are never sent.</li>}
               <li>Map tiles are requested from the map provider for the area you view (this reveals the approximate map area to the provider, as with any web map).</li>
               <li>When traffic is enabled, tile and incident requests for the visible map area are sent to TomTom (or your proxy).</li>
               <li>API keys you enter are stored only in this browser.</li>

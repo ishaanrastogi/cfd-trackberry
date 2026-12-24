@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCrew, useLive } from '../hooks/crew';
 import { useOnline } from '../hooks/misc';
-import { crewMessage, unshareResult, watchBoard, watchMembers, watchResultsOf, watchTracks, type LiveResult } from '../services/crew';
+import { Avatar, CrewPhotos, usePhoto } from '../components/Avatar';
+import { crewMessage, removePhoto, unshareResult, watchBoard, watchMembers, watchResultsOf, watchTracks, type LiveResult } from '../services/crew';
 import { CrewAccess } from '../components/CrewAccess';
 import { Footer } from '../components/Layout';
-import { IconCar, IconChevron, IconFlag, IconTrophy, IconUpload, IconUser } from '../components/Icons';
+import { IconCar, IconChevron, IconFlag, IconTrophy, IconUpload } from '../components/Icons';
 import { Banner, EmptyState, Modal, QualityChip, toast } from '../components/ui';
 import { BUILDS, buildLabel, carName, rankResults, testBoard, trackBoard, type Build, type CrewCar, type CrewMember, type CrewTrack, type Ranked } from '../utils/crew';
 import { BUILT_IN_TESTS } from '../utils/performance';
@@ -33,7 +34,7 @@ export default function LeaderboardPage() {
         <div className="page-sub">Times from closed tracks and drag strips only. Never race on public roads.</div>
       </div>
       <CrewAccess />
-      {member && <>
+      {member && <CrewPhotos>
         <Link to="/account/share" className="btn btn-primary btn-block"><IconUpload /> Share my PBs</Link>
         <div className="tabs" role="tablist">
           {(['tests', 'tracks', 'crew'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'tests' ? 'Tests' : t === 'tracks' ? 'Tracks' : 'Crew'}</button>)}
@@ -41,7 +42,7 @@ export default function LeaderboardPage() {
         {tab === 'tests' && <TestBoards />}
         {tab === 'tracks' && <TrackBoards />}
         {tab === 'crew' && <CrewList />}
-      </>}
+      </CrewPhotos>}
       <Footer />
     </div>
   );
@@ -106,6 +107,7 @@ function Board({ board, title }: { board: string; title: string }) {
             <li key={`${r.uid}${r.car.id}${r.car.build}`}>
               <button className={r.uid === crew.uid ? 'me' : ''} onClick={() => setOpen(r)}>
                 <span className={`board-rank num ${r.rank <= 3 ? `top${r.rank}` : ''}`}>{r.rank}</span>
+                <Avatar uid={r.uid} name={r.username} />
                 <span className="board-who"><b>{r.username}{r.uid === crew.uid && <small> you</small>}</b><span>{carName(r.car)} · {buildLabel(r.car.build)}{waiting.has(`${r.uid}${r.car.id}${r.car.build}`) ? ' · waiting for signal' : ''}</span></span>
                 <span className="board-time num"><b>{boardTime(board, r.timeS)}</b><span>{r.gapS > 0 ? `+${r.gapS.toFixed(2)}` : 'leader'}</span></span>
               </button>
@@ -129,7 +131,7 @@ function ResultModal({ r, title, onClose }: { r: Ranked; title: string; onClose:
   return (
     <Modal title={`${r.username} · ${title}`} onClose={onClose}>
       <div className="board-detail">
-        <div className="num big">{boardTime(r.board, r.timeS)}{r.uncertaintyS != null && <small> ±{r.uncertaintyS.toFixed(2)}</small>}</div>
+        <div className="row"><Avatar uid={r.uid} name={r.username} size={56} /><div className="num big">{boardTime(r.board, r.timeS)}{r.uncertaintyS != null && <small> ±{r.uncertaintyS.toFixed(2)}</small>}</div></div>
         <CarLine car={r.car} />
         <div className="row wrap"><QualityChip grade={r.quality} /><span className="chip dim">{fmtDate(r.at)}</span>
           {r.board.startsWith('test-') && <span className="chip dim">{r.slopePct == null ? 'Slope unknown' : `Slope ${r.slopePct > 0 ? '+' : ''}${r.slopePct.toFixed(1)}%`}</span>}</div>
@@ -154,7 +156,7 @@ function CrewList() {
       <div className="list">
         {[...members.rows].sort((a, b) => a.username.localeCompare(b.username)).map((m) => (
           <button key={m.uid} className="list-item crew-item" onClick={() => setOpen(m)}>
-            <IconUser width={22} height={22} />
+            <Avatar uid={m.uid} name={m.username} size={40} />
             <div className="grow"><div className="li-title">{m.username}{m.uid === uid && ' (you)'}</div><div className="li-sub">{m.cars.length ? m.cars.map(carName).join(', ') : 'No car added yet'}</div></div>
             <IconChevron width={18} height={18} />
           </button>
@@ -166,6 +168,8 @@ function CrewList() {
 }
 
 function MemberModal({ m, onClose }: { m: CrewMember; onClose: () => void }) {
+  const { uid, isOwner } = useCrew();
+  const hasPhoto = !!usePhoto(m.uid);
   const results = useLive<LiveResult>(m.uid, (cb, err) => watchResultsOf(m.uid, cb, err));
   const tracks = useLive<CrewTrack>('tracks', watchTracks);
   const name = (board: string) => (board.startsWith('test-') ? BUILT_IN_TESTS.find((t) => testBoard(t.id) === board)?.name : tracks?.rows.find((t) => trackBoard(t.id) === board)?.name) ?? 'Track';
@@ -173,6 +177,8 @@ function MemberModal({ m, onClose }: { m: CrewMember; onClose: () => void }) {
   return (
     <Modal title={m.username} onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
+        <div className="row"><Avatar uid={m.uid} name={m.username} size={96} />
+          {isOwner && m.uid !== uid && hasPhoto && <button className="btn btn-sm btn-ghost" onClick={() => { removePhoto(m.uid).then(() => toast('Picture removed'), (e) => toast(crewMessage(e))); }}>Remove picture</button>}</div>
         {m.cars.map((c) => <CarLine key={c.id} car={c} />)}
         <div className="card-title" style={{ margin: '8px 0 0' }}>Shared PBs</div>
         {!results ? <div className="muted small">Loading…</div> : !rows.length ? <EmptyState icon={<IconTrophy />} title="Nothing shared yet" /> : (

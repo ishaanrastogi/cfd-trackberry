@@ -15,6 +15,8 @@ import { fmtTrackLength } from '../utils/trackRecords';
 import { fmtDate } from '../utils/format';
 import { uid as newId } from '../utils/id';
 import { CarLine } from './LeaderboardPage';
+import { Avatar, CrewPhotos } from '../components/Avatar';
+import { PhotoEditor } from '../components/PhotoEditor';
 
 const act = (p: Promise<unknown>, done?: string) => p.then(() => { if (done) toast(done); }, (e) => toast(crewMessage(e)));
 
@@ -29,12 +31,13 @@ export default function AccountPage() {
           {crew.profile && <div className="page-sub">{crew.profile.username}{crew.isOwner && ' · crew owner'}</div>}</div>
       </div>
       <CrewAccess />
-      {crew.phase === 'member' && <>
+      {crew.phase === 'member' && <CrewPhotos>
+        <PhotoEditor uid={crew.uid!} username={crew.profile!.username} />
         <Cars uid={crew.uid!} cars={crew.profile!.cars} />
         <Link to="/account/share" className="btn btn-primary btn-block"><IconUpload /> Share my PBs</Link>
         {crew.isOwner && <><Invites /><Tracks /><Members me={crew.uid!} /></>}
         <Login email={crew.email} username={crew.profile!.username} isOwner={crew.isOwner} />
-      </>}
+      </CrewPhotos>}
     </div>
   );
 }
@@ -140,7 +143,7 @@ function Members({ me }: { me: string }) {
     <div className="card col" style={{ gap: 12 }}>
       <div className="card-title" style={{ margin: 0 }}>Members</div>
       {!others.length && <p className="small muted" style={{ margin: 0 }}>Nobody has joined yet. Send your first invite above.</p>}
-      {others.map((m) => <div key={m.uid} className="row-between"><div><b>{m.username}</b><div className="tiny dim">Joined {fmtDate(m.joinedAt)}</div></div><button className="btn btn-sm btn-ghost" onClick={() => setConfirm(m)}>Remove</button></div>)}
+      {others.map((m) => <div key={m.uid} className="row-between"><div className="row"><Avatar uid={m.uid} name={m.username} /><div><b>{m.username}</b><div className="tiny dim">Joined {fmtDate(m.joinedAt)}</div></div></div><button className="btn btn-sm btn-ghost" onClick={() => setConfirm(m)}>Remove</button></div>)}
       {confirm && <Confirm title={`Remove ${confirm.username}?`} text="They lose access to the leaderboard and their shared times are deleted. Runs on their own phone are kept. They need a new invite to come back." action="Remove member" onClose={() => setConfirm(null)} onYes={() => act(removeMember(confirm), 'Member removed')} />}
     </div>
   );
@@ -181,7 +184,7 @@ function Login({ email, username, isOwner }: { email: string | null; username: s
       {dialog === 'delete' && (
         <Modal title="Delete my account?" onClose={() => setDialog(null)}>
           <form className="col" style={{ gap: 12 }} onSubmit={(e) => void remove(e)}>
-            <p className="small muted" style={{ margin: 0 }}>This removes your username, cars and shared times for good. Trips, runs and laps on this phone are kept.</p>
+            <p className="small muted" style={{ margin: 0 }}>This removes your username, picture, cars and shared times for good. Trips, runs and laps on this phone are kept.</p>
             <div className="field"><label htmlFor="del-pass">Your password</label><input id="del-pass" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
             {error && <Banner kind="danger">{error}</Banner>}
             <button className="btn btn-danger btn-block" type="submit" disabled={busy}>Delete my account</button>

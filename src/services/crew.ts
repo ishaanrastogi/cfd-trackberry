@@ -117,6 +117,7 @@ async function removeCrewData(uid: string, username: string) {
     await b.commit();
   }
   const last = writeBatch(db);
+  last.delete(doc(db, 'photos', uid));
   last.delete(doc(db, 'usernames', username.toLowerCase()));
   last.delete(doc(db, 'users', uid));
   await last.commit();
@@ -133,6 +134,11 @@ export async function deleteMyAccount(password: string, username: string): Promi
 export const removeMember = (m: CrewMember) => removeCrewData(m.uid, m.username);
 
 export const saveCars = (uid: string, cars: CrewCar[]) => updateDoc(doc(fb().db, 'users', uid), { cars });
+
+// Pictures are small enough for the database: Firebase's file storage needs a paid plan. They have their own
+// documents, so profiles stay light.
+export const savePhoto = (uid: string, jpeg: string) => setDoc(doc(fb().db, 'photos', uid), { jpeg });
+export const removePhoto = (uid: string) => deleteDoc(doc(fb().db, 'photos', uid));
 
 export async function createInvite(): Promise<string> {
   const code = newInviteCode();
@@ -155,6 +161,8 @@ export const watchResultsOf = (uid: string, cb: (v: Live<LiveResult>) => void, e
   live(query(collection(fb().db, 'results'), where('uid', '==', uid)), toResult, cb, err);
 export const watchMembers = (cb: (v: Live<CrewMember>) => void, err: (e: Error) => void) =>
   live(collection(fb().db, 'users'), (uid, d) => ({ ...(d as CrewProfile), uid }), cb, err);
+export const watchPhotos = (cb: (v: Live<{ uid: string; jpeg: string }>) => void, err: (e: Error) => void) =>
+  live(collection(fb().db, 'photos'), (uid, d) => ({ uid, jpeg: String(d.jpeg) }), cb, err);
 export const watchTracks = (cb: (v: Live<CrewTrack>) => void, err: (e: Error) => void) =>
   live(collection(fb().db, 'tracks'), (id, d) => ({ ...(d as Omit<CrewTrack, 'id'>), id }), cb, err);
 export interface Invite { code: string; createdAt: number; usedBy: string | null }
