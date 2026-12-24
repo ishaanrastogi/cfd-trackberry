@@ -11,13 +11,15 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "icons": "python3 scripts/make-icons.py"
+    "icons": "python3 scripts/make-icons.py",
+    "test:rules": "vitest run -c vitest.rules.config.ts"
   },
   "dependencies": {
     "chart.js": "^4.6.2",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "fflate": "^0.8.4",
+    "firebase": "^13.5.1",
     "html-to-image": "^1.11.13",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",

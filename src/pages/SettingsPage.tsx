@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSettings } from '../hooks/settings';
+import { useCrew } from '../hooks/crew';
 import { useInstallPrompt } from '../hooks/misc';
 import { Banner, Modal, Segmented, Switch, toast } from '../components/ui';
-import { IconChevron, IconDownload, IconUpload, IconTrash, IconTraffic } from '../components/Icons';
+import { IconChevron, IconHistory, IconUser, IconDownload, IconUpload, IconTrash, IconTraffic } from '../components/Icons';
 import { LogoMark } from '../components/Logo';
 import { GPS_DISCLAIMER, SAFETY_TEXT, TRACK_TEXT } from '../components/SafetyNotice';
 import { ExportZip } from '../components/ExportZip';
@@ -12,7 +13,7 @@ import { db, requestPersistentStorage } from '../database/db';
 import { downloadText, toCsv } from '../utils/csv';
 import { alertEvent } from '../services/alerts';
 import { MAP_STYLES } from '../services/mapStyles';
-import { APP_NAME, APP_TAGLINE, APP_VERSION, ENV } from '../services/config';
+import { APP_NAME, APP_TAGLINE, APP_VERSION, CREW, ENV } from '../services/config';
 import { SMOOTHING_LABEL, SMOOTHING_TAU } from '../utils/filters';
 import type { MapStyleId, SmoothingMode, ThemeMode } from '../types';
 import { Footer } from '../components/Layout';
@@ -28,6 +29,7 @@ export default function SettingsPage() {
   const install = useInstallPrompt();
   const offline = useOfflineState();
   const navigate = useNavigate();
+  const crew = useCrew();
   const fileRef = useRef<HTMLInputElement>(null);
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -69,6 +71,11 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <div><h1 className="page-title">Settings</h1><div className="page-sub">{APP_NAME}</div></div>
+
+      {CREW && <div className="list">
+        <Link to="/history" className="list-item history-link"><IconHistory width={24} height={24} /><div className="grow"><div className="li-title">History</div><div className="li-sub">Your trips, runs, laps and personal bests</div></div><IconChevron width={18} height={18} /></Link>
+        <Link to="/account" className="list-item"><IconUser width={24} height={24} /><div className="grow"><div className="li-title">Account &amp; crew</div><div className="li-sub">{crew.profile ? `Signed in as ${crew.profile.username}` : 'Sign in or join the leaderboard'}</div></div><IconChevron width={18} height={18} /></Link>
+      </div>}
 
       <div className="card">
         <div className="card-title">Appearance</div>
@@ -183,7 +190,8 @@ export default function SettingsPage() {
           <div className="col" style={{ gap: 6 }}>
             <div className="card-title" style={{ margin: 0 }}>Privacy</div>
             <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-              <li>No account, no analytics, no tracking. Your location history never leaves this device unless you export it.</li>
+              <li>No analytics, no tracking. Your location history never leaves this device unless you export it.</li>
+              {CREW && <li>If you join the crew, your username, cars and the times you choose to share are stored with Google Firebase, where the crew can see them. Your email is stored there too, only for signing in. Trips, maps and routes are never sent.</li>}
               <li>Map tiles are requested from the map provider for the area you view (this reveals the approximate map area to the provider, as with any web map).</li>
               <li>When traffic is enabled, tile and incident requests for the visible map area are sent to TomTom (or your proxy).</li>
               <li>API keys you enter are stored only in this browser.</li>

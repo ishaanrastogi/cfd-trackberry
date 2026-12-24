@@ -1,4 +1,4 @@
-import { SHOW_TRACKBERRY_SPLASH } from './services/config';
+import { CREW, SHOW_TRACKBERRY_SPLASH } from './services/config';
 import { safeSession } from './utils/safeStorage';
 import { lazy, Suspense, useEffect, useState, Component, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
@@ -8,6 +8,8 @@ import { TripRecorderProvider } from './hooks/tripRecorder';
 import { Layout } from './components/Layout';
 import { LoadingScreen } from './components/LoadingScreen';
 import { requestPersistentStorage } from './database/db';
+import { CrewProvider } from './hooks/crew';
+import { CrewGate } from './components/CrewAccess';
 import { NovaCopilot } from './components/NovaCopilot';
 
 /** Lazy route that recovers from a stale cached build (old chunk files no longer exist after a deploy). */
@@ -31,6 +33,9 @@ const loaders = {
   settings: () => import('./pages/SettingsPage'),
   trafficSettings: () => import('./pages/TrafficSettingsPage'),
   track: () => import('./pages/TrackPage'),
+  leaderboard: () => import('./pages/LeaderboardPage'),
+  account: () => import('./pages/AccountPage'),
+  share: () => import('./pages/SharePage'),
   notFound: () => import('./pages/NotFoundPage'),
   exportZip: () => import('./services/exportZip'),
 };
@@ -53,6 +58,9 @@ const ComparePage = lazyPage(loaders.compare);
 const SettingsPage = lazyPage(loaders.settings);
 const TrafficSettingsPage = lazyPage(loaders.trafficSettings);
 const TrackPage = lazyPage(loaders.track);
+const LeaderboardPage = lazyPage(loaders.leaderboard);
+const AccountPage = lazyPage(loaders.account);
+const SharePage = lazyPage(loaders.share);
 const NotFoundPage = lazyPage(loaders.notFound);
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -92,9 +100,11 @@ export default function App() {
     <SettingsProvider>
       <GpsProvider>
         <TripRecorderProvider>
+          <CrewProvider>
           <NovaCopilot />
           <HashRouter>
             <ErrorBoundary>
+              <CrewGate>
               <Suspense fallback={<div className="page muted">Loading…</div>}>
                 <Routes>
                   <Route element={<Layout />}>
@@ -108,14 +118,19 @@ export default function App() {
                     <Route path="history/track/:id" element={<TrackSessionPage />} />
                     <Route path="history/run/:id" element={<RunDetailPage />} />
                     <Route path="history/compare" element={<ComparePage />} />
+                    {CREW && <Route path="leaderboard" element={<LeaderboardPage />} />}
+                    {CREW && <Route path="account" element={<AccountPage />} />}
+                    {CREW && <Route path="account/share" element={<SharePage />} />}
                     <Route path="settings" element={<SettingsPage />} />
                     <Route path="settings/traffic" element={<TrafficSettingsPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
                 </Routes>
               </Suspense>
+              </CrewGate>
             </ErrorBoundary>
           </HashRouter>
+          </CrewProvider>
           <LoadingScreen hidden={ready} />
         </TripRecorderProvider>
       </GpsProvider>

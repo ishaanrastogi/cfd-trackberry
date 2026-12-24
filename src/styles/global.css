@@ -678,3 +678,43 @@ button.fusion-pill { cursor: pointer; border: 1px solid var(--line-strong, var(-
   /* Leaves room on the right for the floating Nova button. */
   .update-notice { padding: var(--safe-t) calc(84px + var(--safe-r)) 0 calc(var(--rail-w) + var(--safe-l)); }
 }
+
+/* ---------- Crew accounts and leaderboard ---------- */
+.crew-form { gap: 12px; }
+.crew-gate { max-width: 460px; min-height: 100dvh; justify-content: center; padding-top: calc(20px + var(--safe-t)); padding-bottom: calc(20px + var(--safe-b)); }
+.crew-wordmark { width: min(280px, 74vw); height: auto; margin: 0 auto 6px; }
+.crew-item { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.board-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.board-pick .chip { min-height: 36px; padding: 0 13px; font-size: 13px; letter-spacing: 0; }
+.board-head { margin-bottom: 8px; }
+.board-filter { width: auto; min-height: 36px; padding-block: 4px; font-size: 16px; }
+.board-empty { padding: 18px 0; text-align: center; }
+.board-list { list-style: none; margin: 0 -8px; padding: 0; }
+.board-list li + li { border-top: 1px solid var(--line); }
+.board-list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 8px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.board-list button.me { background: var(--accent-soft); border-radius: 10px; }
+.board-rank { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-weight: 800; font-size: 14px; color: var(--muted); }
+.board-rank.top1 { background: #e2b33c; color: #1c1400; }
+.board-rank.top2 { background: #c3c7ce; color: #15171a; }
+.board-rank.top3 { background: #c08457; color: #1d0f04; }
+.board-who { flex: 1; min-width: 0; }
+.board-who b, .board-who > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-who b { font-size: 15px; }
+.board-who small { color: var(--muted); font-weight: 600; }
+.board-who > span, .board-time > span { font-size: 12px; color: var(--muted); }
+.board-time { flex: none; text-align: right; }
+.board-time b, .board-time > span { display: block; }
+.board-time b { font-size: 16px; }
+.board-detail { display: flex; flex-direction: column; gap: 12px; }
+.board-detail .big { font-size: 34px; font-weight: 800; }
+.board-detail .big small { font-size: 15px; color: var(--muted); }
+.car-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.car-line svg { flex: none; width: 30px; height: 30px; color: var(--muted); }
+.car-line b, .car-line span { display: block; }
+.car-line span { font-size: 13px; color: var(--muted); }
+.check-row { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.check-row input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.share-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+.share-row + .share-row { border-top: 1px solid var(--line); }
+/* Without signal, the offline label sits below the What's new bar instead of on top of it. */
+@media (orientation: portrait) { .app:has(.update-notice) .offline-pill { top: calc(108px + var(--safe-t)); } }

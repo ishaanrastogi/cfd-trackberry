@@ -4,7 +4,7 @@
 
 Live at **https://ishaanrastogi.github.io/cfd-trackberry/**
 
-CFD TRACKBERRY (built for the CFD CREW, Crazy Fast Driver's Crew) is a mobile-first, installable Progressive Web App that turns your phone into a GPS performance meter and live drive dashboard. It has a live speedometer, a map with live traffic, trip recording, drag-strip style acceleration tests, a lap timer for track days, a G-force meter and **Nova**, a voice co-pilot. Everything runs in the browser, works without an account and deploys free to GitHub Pages.
+CFD TRACKBERRY (built for the CFD CREW, Crazy Fast Driver's Crew) is a mobile-first, installable Progressive Web App that turns your phone into a GPS performance meter and live drive dashboard. It has a live speedometer, a map with live traffic, trip recording, drag-strip style acceleration tests, a lap timer for track days, a G-force meter and **Nova**, a voice co-pilot. Everything runs in the browser and deploys free to GitHub Pages. Joining the crew leaderboard needs an account; nothing else does.
 
 > ⚠️ **Safety:** Never operate your phone while driving. Configure and mount the device securely before driving or have a passenger operate it. Performance testing is only permitted on closed, legal test tracks. Do not speed or drive dangerously on public roads.
 
@@ -14,7 +14,7 @@ CFD TRACKBERRY (built for the CFD CREW, Crazy Fast Driver's Crew) is a mobile-fi
 
 **Design.** The look follows the CFD CREW badge: brushed silver, black and white. There are **Light**, **Dark** and **System** themes (Settings › Appearance). The map switches between dark and light styles with the theme when the map style is *Auto*. Colour is used only for status (good / caution / bad), so warnings stand out.
 
-**Navigation.** Portrait uses a bottom tab bar: Live, Track, Tests, History, Settings. Landscape hides the header and moves the tabs to a slim side rail, so the map, gauges and lap timer get the full height.
+**Navigation.** Portrait uses a bottom tab bar: Live, Track, Tests, Leaderboard, Settings. History opens from the top of Settings. Landscape hides the header and moves the tabs to a slim side rail, so the map, gauges and lap timer get the full height.
 
 
 | Area | What it does |
@@ -27,6 +27,7 @@ CFD TRACKBERRY (built for the CFD CREW, Crazy Fast Driver's Crew) is a mobile-fi
 | **G-force meter** | A friction-circle G-meter with peak accel / brake / left / right. It can use **GPS-derived** g (no mounting needed) or the phone's **motion sensor** (calibrate it in the mount). |
 | **Nova voice co-pilot** | Spoken alerts as you cross **50, 60, 80, 120, 140, 160, 180, 200, 220, 250 and 300 km/h** (editable). Nova also speaks on GPS loss and recovery, trip start / pause / end summaries, run Armed / Go / result / personal best, and lap times. Her personality is flirty, warm and energetic, but above 100 km/h every line is a safety warning. |
 | **History & analytics** | Trips and runs filtered by date and test type. **Bests** lists the personal best and top five for every test and track. Shows personal bests, averages, best acceleration, trends, run comparison overlays (speed vs time and speed vs distance), and CSV/JSON export. |
+| **Leaderboard** (own tab) | Ranked times for each built-in test and each track the crew owner has approved, with car, build and gap to first. Invite-only accounts. People choose which PBs to share, and only from closed venues. |
 | **Share cards** | Branded CFD CREW PNG result cards with time, trap speed, peak speed, average acceleration, distance, date and a personal-best badge. Uses native share where supported, otherwise saves to the device. |
 | **Data** | IndexedDB via Dexie with versioned migrations, JSON backup and restore (merge or replace), CSV export and delete-all. |
 | **PWA** | Manifest, icons, service worker, offline app shell, install prompt, offline indicator and update prompt. |
@@ -83,6 +84,17 @@ npm run build
 ```
 
 This type-checks the code and writes the static site to `dist/`. To build for a GitHub project site locally, use `VITE_BASE_PATH=/<repo-name>/ npm run build`.
+
+### Crew accounts and leaderboard
+
+Accounts, cars and shared times live in a Firebase project (`trackberry-b5ffa`, free Spark plan, Firestore in Delhi). Trips, runs, laps, maps and routes stay on the phone.
+
+* **Settings:** `CREW_LIVE` in `src/services/config.ts`. Firebase's web settings are public by design; `firestore.rules` protects the data. Set it to `null` to switch the whole feature off (History gets its tab back).
+* **Rules:** `firestore.rules` is not deployed automatically. After changing it, paste it into Firebase console › Firestore › Rules and publish.
+* **Owner:** the User UID in `CREW_LIVE.ownerUid` and in `isOwner()` in the rules. The owner invites and removes people and approves tracks.
+* **Making accounts compulsory:** `CREW_REQUIRED` in `src/services/config.ts` (off for now). The gate keeps "Export my data" available and never closes on a trip being recorded.
+* **What can be ranked:** built-in tests and approved tracks, good or fair GPS, not steeper than 1% downhill (`src/utils/crew.ts`).
+* **Tests:** `npm run test:rules` tries the rules against the Firebase emulators. Start them first with `npx firebase-tools emulators:start --project demo-trackberry` (needs Java). `VITE_CREW_EMULATOR=127.0.0.1 npm run dev` runs the app against them.
 
 ### App lock
 
