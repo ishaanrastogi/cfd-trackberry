@@ -110,12 +110,14 @@ export const NOVA_CHAT = true;
  * update, or until it is closed. For the next update, change the text and the id. Rollback: set to null.
  */
 export const UPDATE_NOTICE: UpdateNotice | null = {
-  id: '2026-12-crew-leaderboard',
+  id: '2026-12-choose-car',
   title: "What's new in TrackBerry",
-  short: 'Crew leaderboard',
+  short: 'Choose your car',
   days: 7,
   offerUntil: Date.parse('2027-01-31T23:59:59Z'),
   items: [
+    { title: 'Which car are you driving?', text: 'With two or more cars saved, the app asks before every test and track session. Personal bests are kept for each car.' },
+    { title: 'Older runs', text: 'If you have more than one car, open Share my PBs or History › Bests and say which car they were in.' },
     { title: 'Leaderboard', text: 'See who is quickest in every test and on every approved track, with the car and build next to each time.' },
     { title: 'Join the crew', text: 'Open Leaderboard and enter your invite code. Pick a username, add your car, then choose which PBs to share.' },
     { title: 'You decide what is shared', text: 'Only times from closed tracks and drag strips. Your trips, maps and routes stay on your phone.' },

@@ -93,6 +93,7 @@ Accounts, cars and shared times live in a Firebase project (`trackberry-b5ffa`, 
 * **Rules:** `firestore.rules` is not deployed automatically. After changing it, paste it into Firebase console › Firestore › Rules and publish.
 * **Owner:** the User UID in `CREW_LIVE.ownerUid` and in `isOwner()` in the rules. The owner invites and removes people and approves tracks.
 * **Making accounts compulsory:** `CREW_REQUIRED` in `src/services/config.ts` (off for now). The gate keeps "Export my data" available and never closes on a trip being recorded.
+* **More than one car:** with two or more saved cars the app asks which one before every test and track session. Each run keeps its own copy of the car, and personal bests are per car (`src/utils/cars.ts`). Runs from before this have no car until the driver chooses one.
 * **What can be ranked:** built-in tests and approved tracks, good or fair GPS, not steeper than 1% downhill (`src/utils/crew.ts`).
 * **Tests:** `npm run test:rules` tries the rules against the Firebase emulators. Start them first with `npx firebase-tools emulators:start --project demo-trackberry` (needs Java). `VITE_CREW_EMULATOR=127.0.0.1 npm run dev` runs the app against them.
 

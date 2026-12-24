@@ -718,3 +718,17 @@ button.fusion-pill { cursor: pointer; border: 1px solid var(--line-strong, var(-
 .share-row + .share-row { border-top: 1px solid var(--line); }
 /* Without signal, the offline label sits below the What's new bar instead of on top of it. */
 @media (orientation: portrait) { .app:has(.update-notice) .offline-pill { top: calc(108px + var(--safe-t)); } }
+
+/* ---------- Choosing a car ---------- */
+.car-picks { display: flex; flex-direction: column; gap: 10px; }
+.car-pick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.car-pick:active { background: var(--line); }
+.car-pick svg:first-child { flex: none; width: 32px; height: 32px; }
+.car-pick b, .car-pick small { display: block; }
+.car-pick b { font-size: 17px; }
+.car-pick small { font-size: 14px; color: var(--muted); }
+.car-field { display: flex; align-items: center; gap: 12px; }
+.car-field svg { flex: none; width: 28px; height: 28px; color: var(--muted); }
+.car-field .select { min-width: 0; }
+.no-car-list { max-height: 340px; overflow-y: auto; }
+.no-car-list .select { flex: none; width: 116px; }

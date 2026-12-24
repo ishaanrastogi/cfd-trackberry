@@ -6,6 +6,10 @@ import { useSettings } from '../hooks/settings';
 import { LapMap } from '../components/LapMap';
 import { TrackBestCard } from '../components/TrackBestCard';
 import { useTracks } from '../hooks/tracks';
+import { useCars } from '../hooks/cars';
+import { CarField } from '../components/CarPicker';
+import { setCar } from '../database/repo';
+import { carIdOf, tracksOfCar } from '../utils/cars';
 import { EmptyState, Modal, Tile, toast } from '../components/ui';
 import { IconBack, IconDownload, IconFlag, IconTrash } from '../components/Icons';
 import { fmtDateTime } from '../utils/format';
@@ -23,10 +27,12 @@ export default function TrackSessionPage() {
   const { settings } = useSettings();
   const [confirm, setConfirm] = useState(false);
   const session = useLiveQuery(async () => (id ? (await db.trackSessions.get(id)) ?? null : null), [id]);
-  const tracks = useTracks();
+  const allTracks = useTracks();
+  const { cars } = useCars();
   if (session === undefined) return <div className="page muted">Loading…</div>;
   if (session === null) return <div className="page"><EmptyState icon={<IconFlag />} title="Session not found" action={<Link className="btn" to="/history">Back</Link>} /></div>;
   const u = settings.speedUnit;
+  const tracks = allTracks && tracksOfCar(allTracks, cars, carIdOf(session, cars));
   const times = session.laps.map((l) => l.timeS);
   const avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : null;
   const top = session.points.reduce((m, p) => Math.max(m, p.speed), 0);
@@ -42,6 +48,7 @@ export default function TrackSessionPage() {
         </div>
         <button className="icon-btn" onClick={() => setConfirm(true)} aria-label="Delete"><IconTrash /></button>
       </div>
+      <CarField car={session.car} cars={cars} onChange={(c) => setCar([{ kind: 'track', id: session.id }], c)} />
       <div className="tiles">
         <Tile label="Best lap" value={fmtLapTime(session.bestLapS)} />
         <Tile label="Average lap" value={fmtLapTime(avg)} />

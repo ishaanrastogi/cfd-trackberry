@@ -1,6 +1,7 @@
 import { db } from './db';
 import type { Modification, PerformanceRun, RunSample, TestDefinition, Trip, TripSample, Vehicle } from '../types';
 import { uid } from '../utils/id';
+import type { CrewCar } from '../utils/crew';
 import { summarizeSession, type SessionSummary } from '../utils/trackRecords';
 
 export function blankVehicle(): Vehicle {
@@ -165,7 +166,16 @@ export async function renameTrack(sessionIds: string[], name: string): Promise<v
   await db.trackSessions.where('id').anyOf(sessionIds).modify({ trackName: name.trim() });
 }
 
-/** Valid completed runs of a test, fastest first. (The garage was removed, so all runs share one history.) */
+/** Says which car saved runs and sessions were driven in. Nothing else about them changes. */
+export async function setCar(items: { kind: 'run' | 'track'; id: string }[], car: CrewCar): Promise<void> {
+  const ids = (k: 'run' | 'track') => items.filter((x) => x.kind === k).map((x) => x.id);
+  await db.transaction('rw', db.runs, db.trackSessions, async () => {
+    await db.runs.where('id').anyOf(ids('run')).modify({ car: { ...car } });
+    await db.trackSessions.where('id').anyOf(ids('track')).modify({ car: { ...car } });
+  });
+}
+
+/** Valid completed runs of a test, fastest first. (Pass one car's runs to get that car's bests: see utils/cars.) */
 export function bestRuns(runs: PerformanceRun[], testId: string): PerformanceRun[] {
   return runs
     .filter((r) => r.testId === testId && r.result.completed && r.result.elapsedS != null && r.result.quality.grade !== 'invalid')

@@ -4,13 +4,14 @@
  * sessions: nothing extra to back up, and deleting a session with a bad lap also removes that lap's record.
  */
 import type { TrackGate, TrackSession } from '../types';
+import type { CrewCar } from './crew';
 import { lapLength } from './driveReport';
 import { angleDiff, haversine } from './geo';
 
 export interface TrackLines { gate: TrackGate; finish: TrackGate | null }
 export interface LapSummary { n: number; timeS: number; at: number; lenM: number | null }
-export interface SessionSummary extends TrackLines { id: string; startedAt: number; trackName: string; laps: LapSummary[] }
-export interface LapRecord extends LapSummary { sessionId: string }
+export interface SessionSummary extends TrackLines { id: string; startedAt: number; trackName: string; laps: LapSummary[]; car?: CrewCar }
+export interface LapRecord extends LapSummary { sessionId: string; car?: CrewCar }
 export interface TrackGroup extends TrackLines {
   key: string;
   name: string;
@@ -42,6 +43,7 @@ export function sameLength(a: number | null, b: number | null): boolean {
 export function summarizeSession(s: TrackSession): SessionSummary {
   return {
     id: s.id, startedAt: s.startedAt, trackName: s.trackName ?? '', gate: s.gate, finish: s.finish ?? null,
+    ...(s.car && { car: s.car }),
     laps: s.laps.map((l) => ({ n: l.n, timeS: l.timeS, at: l.endT, lenM: lapLength(s.points, l) })),
   };
 }
@@ -56,7 +58,7 @@ export function groupTracks(sessions: SessionSummary[]): TrackGroup[] {
         g = { key: `${s.id}:${l.n}`, name: '', lenM: null, laps: [], sessionIds: [], lastAt: 0, gate: s.gate, finish: s.finish };
         groups.push(g);
       }
-      g.laps.push({ ...l, sessionId: s.id });
+      g.laps.push({ ...l, sessionId: s.id, ...(s.car && { car: s.car }) });
       const lens = g.laps.map((x) => x.lenM).filter((x): x is number => x != null);
       g.lenM = lens.length ? lens.reduce((a, b) => a + b, 0) / lens.length : null;
       if (!g.sessionIds.includes(s.id)) g.sessionIds.push(s.id);

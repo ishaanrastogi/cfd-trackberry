@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
-import { bestRuns, deleteRun, getRunSamples } from '../database/repo';
+import { bestRuns, deleteRun, getRunSamples, setCar } from '../database/repo';
+import { CarField } from '../components/CarPicker';
+import { useCars } from '../hooks/cars';
+import { carIdOf, ofCar } from '../utils/cars';
 import { useSettings } from '../hooks/settings';
 import { XYChart } from '../components/Charts';
 import { BestList, RunReport, runRows } from '../components/DriveReport';
@@ -24,6 +27,7 @@ export default function RunDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { settings } = useSettings();
+  const { cars } = useCars();
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -62,7 +66,7 @@ export default function RunDetailPage() {
   const { run, samples, allRuns } = data;
   const r = run.result;
   const u = settings.speedUnit;
-  const best = bestRuns(allRuns, run.testId);
+  const best = bestRuns(ofCar(allRuns, cars, carIdOf(run, cars)), run.testId);
   const pb = best[0] ?? null;
   const isPb = pb?.id === run.id;
   const t0 = r.startT ?? samples[0]?.t ?? run.startedAt;
@@ -92,6 +96,8 @@ export default function RunDetailPage() {
         </div>
         <button className="icon-btn" onClick={() => setConfirm(true)} aria-label="Delete run"><IconTrash /></button>
       </div>
+
+      <CarField car={run.car} cars={cars} onChange={(c) => setCar([{ kind: 'run', id: run.id }], c)} />
 
       {!r.completed && <Banner kind="warn"><strong>Incomplete run.</strong> {r.failureReason}</Banner>}
 

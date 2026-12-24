@@ -1,5 +1,7 @@
 // Core domain types for CFD TRACKBERRY.
 
+import type { CrewCar } from '../utils/crew';
+
 export type SpeedUnit = 'kmh' | 'mph';
 export type DistanceUnit = 'km' | 'mi';
 export type SmoothingMode = 'responsive' | 'balanced' | 'extra';
@@ -254,6 +256,8 @@ export interface PerformanceRun {
   startedAt: number;
   result: RunResult;
   notes: string;
+  /** The car it was driven in, as it was then. Missing when no car was saved, and on older runs. */
+  car?: CrewCar;
   /** Motion-sensor data around the run (horizontal acceleration in the phone frame, m/s²). */
   imu?: RunImu;
 }
@@ -372,6 +376,8 @@ export interface TrackSession {
   bestLapS: number | null;
   /** Name given to this track; every session on the same track shares it. */
   trackName?: string;
+  /** The car it was driven in, as it was then. Missing when no car was saved, and on older sessions. */
+  car?: CrewCar;
   /** Motion-sensor data for the session (recorded when sensor fusion is on), ~20 Hz. */
   imu?: RunImu;
 }
