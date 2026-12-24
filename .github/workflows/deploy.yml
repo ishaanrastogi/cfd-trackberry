@@ -43,7 +43,8 @@ jobs:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           # Required: the passcode that opens the app. Repository secret, never committed.
           # Without it the build stops and the site stays on its current version.
-          APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
+          # The secret may be saved under either name.
+          APP_PASSCODE: ${{ secrets.APP_PASSCODE || secrets.STUFF }}
           # Optional, browser-exposed keys. Add them under Settings > Secrets and variables > Actions.
           # Restrict each key to your GitHub Pages domain in the provider's dashboard.
           VITE_TOMTOM_API_KEY: ${{ secrets.VITE_TOMTOM_API_KEY }}
