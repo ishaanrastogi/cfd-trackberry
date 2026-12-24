@@ -662,3 +662,19 @@ button.fusion-pill { cursor: pointer; border: 1px solid var(--line-strong, var(-
 .best-list a.current { background: var(--accent-soft); border-radius: 8px; }
 .best-list .rank { width: 16px; color: var(--dim); font-size: 13px; text-align: center; }
 .best-list .when { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* ---------- "What's new" bar ---------- */
+.update-notice { flex: none; display: flex; align-items: center; background: var(--surface); border-bottom: 1px solid var(--line-strong); }
+.update-notice button { min-height: 44px; border: 0; background: none; cursor: pointer; }
+.update-notice-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 0 0 16px; text-align: left; font-size: 13px; font-weight: 600; }
+.update-notice-tag { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 800; }
+.update-notice-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update-notice-more { flex: none; text-decoration: underline; text-underline-offset: 3px; }
+.update-notice-x { flex: none; width: 48px; display: grid; place-items: center; color: var(--muted); }
+.update-notice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-size: 14px; line-height: 1.45; }
+.update-notice-list li { display: flex; flex-direction: column; gap: 2px; }
+.update-notice-list span { color: var(--muted); }
+@media (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (pointer: coarse) {
+  /* Leaves room on the right for the floating Nova button. */
+  .update-notice { padding: var(--safe-t) calc(84px + var(--safe-r)) 0 calc(var(--rail-w) + var(--safe-l)); }
+}
