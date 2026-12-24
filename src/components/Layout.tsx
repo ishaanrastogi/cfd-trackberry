@@ -1,9 +1,9 @@
 import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
 import { LogoMark, Wordmark, APP_NAME, APP_TAGLINE } from './Logo';
-import { IconFlag, IconHistory, IconLive, IconSettings, IconTimer, IconWifiOff } from './Icons';
+import { IconFlag, IconHistory, IconLive, IconSettings, IconTimer, IconTrophy, IconWifiOff } from './Icons';
 import { GpsStatusPill } from './GpsStatus';
 import { NovaMicButton, NovaVoice } from './NovaVoice';
-import { NOVA_VOICE } from '../services/config';
+import { CREW, NOVA_VOICE } from '../services/config';
 import { useOnline } from '../hooks/misc';
 import { ToastHost } from './ui';
 import { UpdatePrompt } from './UpdatePrompt';
@@ -14,7 +14,8 @@ const NAV = [
   { to: '/live', label: 'Live', Icon: IconLive },
   { to: '/track', label: 'Track', Icon: IconFlag },
   { to: '/performance', label: 'Tests', Icon: IconTimer },
-  { to: '/history', label: 'History', Icon: IconHistory },
+  // With the crew on, History opens from the top of Settings.
+  CREW ? { to: '/leaderboard', label: 'Leaderboard', Icon: IconTrophy } : { to: '/history', label: 'History', Icon: IconHistory },
   { to: '/settings', label: 'Settings', Icon: IconSettings },
 ];
 

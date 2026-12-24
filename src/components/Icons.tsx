@@ -42,3 +42,4 @@ export const IconSatellite = (p: P) => (<svg {...base(p)}><path d="M4 10l6-6 4 4
 export const IconCar = (p: P) => (<svg {...base(p)} viewBox="0 0 64 64" strokeWidth={2.5}><path d="M8 40l4-12c1-3 3-5 7-5h26c4 0 6 2 7 5l4 12" /><rect x="6" y="38" width="52" height="12" rx="4" /><circle cx="18" cy="50" r="5" /><circle cx="46" cy="50" r="5" /><path d="M14 30h36" /></svg>);
 export const IconRoute = (p: P) => (<svg {...base(p)}><circle cx="6" cy="19" r="2" /><circle cx="18" cy="5" r="2" /><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8" /></svg>);
 export const IconWifiOff = (p: P) => (<svg {...base(p)}><path d="M2 2l20 20" /><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5" /><path d="M12 20h.01" /></svg>);
+export const IconUser = (p: P) => (<svg {...base(p)}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>);

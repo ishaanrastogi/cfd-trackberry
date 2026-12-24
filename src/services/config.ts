@@ -10,6 +10,35 @@ export const ENV = {
   trafficProxyUrl: (import.meta.env.VITE_TRAFFIC_PROXY_URL as string | undefined)?.trim() ?? '',
 };
 
+export interface CrewConfig {
+  firebase: { apiKey: string; authDomain: string; projectId: string; storageBucket?: string; messagingSenderId?: string; appId: string };
+  /** Firebase User UID of the crew owner. The same value goes in firestore.rules. */
+  ownerUid: string;
+  /** Host of the local Firebase emulators (tests only). */
+  emulator?: string;
+}
+const CREW_LIVE: CrewConfig | null = {
+  firebase: {
+    apiKey: 'AIzaSyA7rzwhSM5LnNUMuwzumGCUtyIUqs3KZbs',
+    authDomain: 'trackberry-b5ffa.firebaseapp.com',
+    projectId: 'trackberry-b5ffa',
+    storageBucket: 'trackberry-b5ffa.firebasestorage.app',
+    messagingSenderId: '290643802378',
+    appId: '1:290643802378:web:07c3c517339bddcd25a2f3',
+  },
+  ownerUid: 'u4lcZ2GTGgM1eNLiEmOABZRJhNQ2',
+};
+/**
+ * Crew accounts and leaderboard (Firebase). These settings are not secret: firestore.rules protects the data.
+ * Rollback: set CREW_LIVE to null. The Leaderboard tab and accounts disappear, History goes back to its own tab,
+ * and nothing saved on phones changes.
+ */
+export const CREW: CrewConfig | null = import.meta.env.VITE_CREW_EMULATOR
+  ? { firebase: { apiKey: 'demo', authDomain: 'demo-trackberry.firebaseapp.com', projectId: 'demo-trackberry', appId: 'demo' }, ownerUid: 'owner', emulator: import.meta.env.VITE_CREW_EMULATOR as string }
+  : CREW_LIVE;
+/** Turn on once everyone has joined: the app then opens only for crew members. Until then accounts are optional. */
+export const CREW_REQUIRED: boolean = CREW !== null && import.meta.env.VITE_CREW_REQUIRED === '1';
+
 export const APP_NAME = "CFD TRACKBERRY";
 export const APP_SHORT = 'TRACKBERRY';
 export const APP_TAGLINE = 'Know Your Car. Measure Its Performance.';
@@ -81,15 +110,15 @@ export const NOVA_CHAT = true;
  * update, or until it is closed. For the next update, change the text and the id. Rollback: set to null.
  */
 export const UPDATE_NOTICE: UpdateNotice | null = {
-  id: '2026-12-run-reports',
+  id: '2026-12-crew-leaderboard',
   title: "What's new in TrackBerry",
-  short: 'Run reports and personal bests',
+  short: 'Crew leaderboard',
   days: 7,
   offerUntil: Date.parse('2027-01-31T23:59:59Z'),
   items: [
-    { title: 'Run reports', text: 'Every test run and every lap now gets a chart of speed, height and acceleration, plus split times.' },
-    { title: 'Personal bests', text: 'TrackBerry keeps your PB and top five for every test and every track. Find them in History, under Bests.' },
-    { title: 'Name your tracks', text: 'The app recognises a track you have driven before, and Nova tells you when you beat your PB.' },
-    { title: 'Crew passcode', text: 'The app now opens with a passcode. Your saved trips, runs and laps are still on your phone.' },
+    { title: 'Leaderboard', text: 'See who is quickest in every test and on every approved track, with the car and build next to each time.' },
+    { title: 'Join the crew', text: 'Open Leaderboard and enter your invite code. Pick a username, add your car, then choose which PBs to share.' },
+    { title: 'You decide what is shared', text: 'Only times from closed tracks and drag strips. Your trips, maps and routes stay on your phone.' },
+    { title: 'History has moved', text: 'It is now at the top of Settings. Everything you saved is still there, along with run reports and personal bests.' },
   ],
 };

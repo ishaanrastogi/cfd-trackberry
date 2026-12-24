@@ -1,0 +1,99 @@
+rules_version = '2';
+// TrackBerry crew accounts and leaderboard.
+// After a change, paste this whole file into Firebase console > Firestore > Rules and publish it.
+// isOwner() holds the crew owner's User UID, the same one as in src/services/config.ts.
+// These rules are what protects the crew's data. The app's Firebase settings are public by design.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isOwner() { return signedIn() && uid() == 'u4lcZ2GTGgM1eNLiEmOABZRJhNQ2'; }
+    function isMember() { return signedIn() && exists(/databases/$(database)/documents/users/$(uid())); }
+    function me() { return get(/databases/$(database)/documents/users/$(uid())).data; }
+
+    function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function optNumber(m, k, max) { return !(k in m) || (m[k] is number && m[k] > 0 && m[k] <= max); }
+    function validCar(c) {
+      return c is map
+        && c.keys().hasOnly(['id', 'make', 'model', 'build', 'bhp', 'torqueNm', 'weightKg'])
+        && c.keys().hasAll(['id', 'make', 'model', 'build'])
+        && text(c.id, 40) && text(c.make, 30) && text(c.model, 40)
+        && c.build in ['stock', 'stage1', 'stage2', 'stage3', 'other']
+        && optNumber(c, 'bhp', 3000) && optNumber(c, 'torqueNm', 5000) && optNumber(c, 'weightKg', 10000);
+    }
+    function validCars(l) {
+      return l is list && l.size() <= 5
+        && (l.size() < 1 || validCar(l[0])) && (l.size() < 2 || validCar(l[1])) && (l.size() < 3 || validCar(l[2]))
+        && (l.size() < 4 || validCar(l[3])) && (l.size() < 5 || validCar(l[4]));
+    }
+
+    // One-time invites. Knowing a code lets you look at that one invite; only the owner can list them.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list, delete: if isOwner();
+      allow create: if isOwner() && code.matches('^[A-Z2-9]{10}$')
+        && request.resource.data.keys().hasOnly(['createdAt', 'usedBy']) && request.resource.data.usedBy == null;
+      // Used once, by the person joining, in the same step that creates their profile.
+      allow update: if signedIn() && resource.data.usedBy == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+        && request.resource.data.usedBy == uid()
+        && !exists(/databases/$(database)/documents/users/$(uid()))
+        && existsAfter(/databases/$(database)/documents/users/$(uid()));
+    }
+
+    // Keeps usernames unique.
+    match /usernames/{key} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == uid()
+        && getAfter(/databases/$(database)/documents/users/$(uid())).data.username.lower() == key;
+      allow delete: if signedIn() && (isOwner() || resource.data.uid == uid());
+    }
+
+    match /users/{id} {
+      allow get: if signedIn() && (uid() == id || isMember());
+      allow list: if isMember();
+      allow create: if signedIn() && uid() == id
+        && request.resource.data.keys().hasOnly(['username', 'cars', 'joinedAt', 'invite'])
+        && request.resource.data.username is string && request.resource.data.username.matches('^[A-Za-z0-9_]{3,16}$')
+        && request.resource.data.joinedAt is int
+        && validCars(request.resource.data.cars)
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username.lower())).data.uid == uid()
+        && (isOwner() || (
+          text(request.resource.data.invite, 10)
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.invite)).data.usedBy == null
+          && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.invite)).data.usedBy == uid()));
+      // Only the cars can change later.
+      allow update: if signedIn() && uid() == id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cars'])
+        && validCars(request.resource.data.cars);
+      allow delete: if signedIn() && (uid() == id || isOwner());
+    }
+
+    // Tracks the owner has approved. The only place a location is stored: never someone's own start line.
+    match /tracks/{id} {
+      allow read: if isMember();
+      allow create, update, delete: if isOwner();
+    }
+
+    match /results/{id} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'board', 'timeS', 'at', 'quality', 'uncertaintyS', 'slopePct', 'car', 'closedVenue', 'sharedAt'])
+        && request.resource.data.uid == uid()
+        && (resource == null || resource.data.uid == uid())
+        && id == uid() + '_' + request.resource.data.board + '_' + request.resource.data.car.id + '_' + request.resource.data.car.build
+        && request.resource.data.username == me().username
+        && request.resource.data.closedVenue == true
+        && request.resource.data.timeS is number && request.resource.data.timeS > 0 && request.resource.data.timeS < 7200
+        && request.resource.data.at is int && request.resource.data.sharedAt is int
+        && request.resource.data.quality in ['good', 'fair']
+        && (request.resource.data.uncertaintyS == null || request.resource.data.uncertaintyS is number)
+        && (request.resource.data.slopePct == null || (request.resource.data.slopePct is number && request.resource.data.slopePct >= -1))
+        && validCar(request.resource.data.car)
+        && (request.resource.data.board in ['test-0-60', 'test-0-100', 'test-0-160', 'test-60-100', 'test-80-120', 'test-100-200', 'test-eighth', 'test-quarter']
+          || (request.resource.data.board.matches('^track-[A-Za-z0-9]{1,40}$')
+            && exists(/databases/$(database)/documents/tracks/$(request.resource.data.board.split('-')[1]))));
+      allow delete: if signedIn() && (isOwner() || resource.data.uid == uid());
+    }
+  }
+}
