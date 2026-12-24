@@ -7,7 +7,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
-    function isOwner() { return signedIn() && uid() == 'OWNER_UID'; }
+    function isOwner() { return signedIn() && uid() == 'u4lcZ2GTGgM1eNLiEmOABZRJhNQ2'; }
     function isMember() { return signedIn() && exists(/databases/$(database)/documents/users/$(uid())); }
     function me() { return get(/databases/$(database)/documents/users/$(uid())).data; }
 

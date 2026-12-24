@@ -26,7 +26,7 @@ const CREW_LIVE: CrewConfig | null = {
     messagingSenderId: '290643802378',
     appId: '1:290643802378:web:07c3c517339bddcd25a2f3',
   },
-  ownerUid: 'OWNER_UID',
+  ownerUid: 'u4lcZ2GTGgM1eNLiEmOABZRJhNQ2',
 };
 /**
  * Crew accounts and leaderboard (Firebase). These settings are not secret: firestore.rules protects the data.
