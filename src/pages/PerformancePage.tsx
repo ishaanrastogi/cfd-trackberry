@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../database/db';
-import { deleteTestDefinition, personalBest, saveRun, saveTestDefinition } from '../database/repo';
+import { bestRuns, deleteTestDefinition, personalBest, saveRun, saveTestDefinition } from '../database/repo';
 import { useGps, useSampleFresh } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
+import { BestList, RunReport, runRows } from '../components/DriveReport';
 import { Banner, Modal, QualityChip, Segmented, Tile, toast } from '../components/ui';
 import { IconPlus, IconTrash, IconFlag } from '../components/Icons';
 import { GPS_DISCLAIMER, TRACK_TEXT } from '../components/SafetyNotice';
@@ -24,8 +25,8 @@ import type { V3 } from '../utils/fusion';
 import { fmtSpeed } from '../utils/format';
 import type { GpsSample, PerformanceRun, RunMode, TestDefinition } from '../types';
 
-const toPerf = (s: GpsSample): PerfSample & { lat: number; lon: number; rawSpeed: number | null; heading: number | null } => ({
-  t: s.t, speed: s.speed, accuracy: s.accuracy, speedSource: s.speedSource, lat: s.lat, lon: s.lon, rawSpeed: s.rawSpeed, heading: s.heading,
+const toPerf = (s: GpsSample): PerfSample & { lat: number; lon: number; altitude: number | null; rawSpeed: number | null; heading: number | null } => ({
+  t: s.t, speed: s.speed, accuracy: s.accuracy, speedSource: s.speedSource, lat: s.lat, lon: s.lon, altitude: s.altitude, rawSpeed: s.rawSpeed, heading: s.heading,
 });
 
 export default function PerformancePage() {
@@ -116,7 +117,7 @@ export default function PerformancePage() {
       if (imu) run.imu = imu;
     }
     const src = samplesOverride ?? history.current.filter((s) => s.t >= from && s.t <= to);
-    await saveRun(run, src.map((s) => ({ t: s.t, lat: s.lat, lon: s.lon, accuracy: s.accuracy, rawSpeed: s.rawSpeed, speed: s.speed, speedSource: s.speedSource ?? 'gps', heading: s.heading })));
+    await saveRun(run, src.map((s) => ({ t: s.t, lat: s.lat, lon: s.lon, accuracy: s.accuracy, rawSpeed: s.rawSpeed, speed: s.speed, speedSource: s.speedSource ?? 'gps', heading: s.heading, altitude: s.altitude })));
     setLastRun(run);
     if (settings.novaPerfCallouts && result.completed && result.elapsedS != null) {
       const prevPb = personalBest(runs, run.testId);
@@ -197,7 +198,8 @@ export default function PerformancePage() {
   const liveElapsed = runningSince ? (Date.now() - runningSince) / 1000 : status?.elapsedS ?? 0;
   const stateLabel = manualRunning ? 'running' : status?.state ?? 'idle';
   const gpsOk = gps.status === 'active';
-  const pb = pbFor(test);
+  const best = bestRuns(runs, test.id);
+  const pb = best[0] ?? null;
 
   return (
     <div className="page">
@@ -264,7 +266,14 @@ export default function PerformancePage() {
         )}
       </div>
 
-      {lastRun && <LastResult run={lastRun} onOpen={() => navigate(`/history/run/${lastRun.id}`)} isPb={pb?.id === lastRun.id} />}
+      {lastRun && <LastResult run={lastRun} onOpen={() => navigate(`/history/run/${lastRun.id}`)} pb={pb} />}
+
+      {best.length > 0 && (
+        <div className="card">
+          <div className="card-title">Best runs · {test.name}</div>
+          <BestList rows={runRows(best, lastRun?.id)} />
+        </div>
+      )}
 
         </div>
       </div>
@@ -276,7 +285,8 @@ export default function PerformancePage() {
   );
 }
 
-function LastResult({ run, onOpen, isPb }: { run: PerformanceRun; onOpen: () => void; isPb: boolean }) {
+function LastResult({ run, onOpen, pb }: { run: PerformanceRun; onOpen: () => void; pb: PerformanceRun | null }) {
+  const isPb = pb?.id === run.id;
   const { settings } = useSettings();
   const r = run.result;
   return (
@@ -289,8 +299,9 @@ function LastResult({ run, onOpen, isPb }: { run: PerformanceRun; onOpen: () => 
           <Tile label="Avg accel" value={r.avgAccelMs2 != null ? (r.avgAccelMs2 / 9.80665).toFixed(2) : '--'} unit="g" />
         </div>
       ) : <p className="small muted" style={{ marginTop: 8 }}>{r.failureReason}</p>}
+      {r.completed && <div style={{ marginTop: 14 }}><RunReport run={run} pb={pb} /></div>}
       {r.quality.issues.length > 0 && <ul className="tiny dim" style={{ margin: '10px 0 0', paddingLeft: 18 }}>{r.quality.issues.map((i) => <li key={i}>{i}</li>)}</ul>}
-      <button className="btn btn-block" style={{ marginTop: 10 }} onClick={onOpen}>View details, charts & share card</button>
+      <button className="btn btn-block" style={{ marginTop: 10 }} onClick={onOpen}>View details, map & share card</button>
     </div>
   );
 }

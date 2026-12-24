@@ -1,3 +1,5 @@
+import type { UpdateNotice } from '../utils/whatsNew';
+
 // Build-time configuration from environment variables (Vite exposes VITE_* only).
 // These values end up in the public bundle: use only domain-restricted, browser-safe keys.
 
@@ -73,3 +75,21 @@ export const BACKGROUND_GAP_FILL = true;
  * understands commands, as before).
  */
 export const NOVA_CHAT = true;
+
+/**
+ * "What's new" bar at the top of the app. Each phone shows it for `days` days from the first time it opens the
+ * update, or until it is closed. For the next update, change the text and the id. Rollback: set to null.
+ */
+export const UPDATE_NOTICE: UpdateNotice | null = {
+  id: '2026-12-run-reports',
+  title: "What's new in TrackBerry",
+  short: 'Run reports and personal bests',
+  days: 7,
+  offerUntil: Date.parse('2027-01-31T23:59:59Z'),
+  items: [
+    { title: 'Run reports', text: 'Every test run and every lap now gets a chart of speed, height and acceleration, plus split times.' },
+    { title: 'Personal bests', text: 'TrackBerry keeps your PB and top five for every test and every track. Find them in History, under Bests.' },
+    { title: 'Name your tracks', text: 'The app recognises a track you have driven before, and Nova tells you when you beat your PB.' },
+    { title: 'Crew passcode', text: 'The app now opens with a passcode. Your saved trips, runs and laps are still on your phone.' },
+  ],
+};

@@ -1,9 +1,13 @@
 import { safeSession } from '../utils/safeStorage';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { db } from '../database/db';
+import { getTrackSummaries } from '../database/repo';
 import { uid } from '../utils/id';
 import { LapMap } from '../components/LapMap';
+import { BestList, lapRows } from '../components/DriveReport';
+import { lapLength } from '../utils/driveReport';
+import { findTrack, fmtTrackLength, groupTracks, summarizeSession, trackLabel, type SessionSummary } from '../utils/trackRecords';
 import { GatePicker } from '../components/GatePicker';
 import { FusionBadge } from '../components/FusionBadge';
 import { useFusion } from '../hooks/fusion';
@@ -60,6 +64,13 @@ export default function TrackPage() {
   const session = useRef<{ id: string; startedAt: number; points: TrackPoint[]; imu?: ImuBuf } | null>(null);
   const [points, setPoints] = useState<TrackPoint[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
+  // Best laps: earlier sessions are read when a session starts; the current one is added after every lap.
+  const [past, setPast] = useState<SessionSummary[]>([]);
+  const [saved, setSaved] = useState<TrackSession | null>(null);
+  const pastRef = useRef<SessionSummary[]>([]);
+  const loadPast = useCallback(async () => {
+    try { const all = await getTrackSummaries(); pastRef.current = all; setPast(all); } catch { /* no records shown */ }
+  }, []);
 
   const saveSession = useCallback(async () => {
     const lt = timer.current, ss = session.current;
@@ -72,6 +83,9 @@ export default function TrackPage() {
     };
     const imu = packTrackImu(ss.imu);
     if (imu) rec.imu = imu;
+    const known = findTrack(groupTracks(pastRef.current.filter((x) => x.id !== rec.id)), { gate: rec.gate, finish: rec.finish ?? null }, lapLength(rec.points, rec.laps[0]));
+    if (known?.name) rec.trackName = known.name;
+    setSaved(rec);
     try { await db.trackSessions.put(rec); setSavedId(rec.id); return rec.id; } catch { return null; }
   }, []);
   // Save when leaving the Track tab.
@@ -111,7 +125,7 @@ export default function TrackPage() {
     const lt = timer.current;
     if (!lt) return;
     const ss = session.current;
-    if (ss && ss.points.length < MAX_POINTS) ss.points.push({ t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy });
+    if (ss && ss.points.length < MAX_POINTS) ss.points.push({ t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy, altitude: s.altitude });
     const ev = lt.push(s);
     if (!ev) return;
     if (ev.type === 'start') {
@@ -125,15 +139,21 @@ export default function TrackPage() {
       setLaps([...lt.laps]);
       setLastDelta(ev.deltaS);
       if (session.current) setPoints(session.current.points.slice());
+      // A record only when it beats every earlier lap here, including laps from other days.
+      const len = session.current ? lapLength(session.current.points, ev.lap) : null;
+      const before = findTrack(groupTracks(pastRef.current.filter((x) => x.id !== session.current?.id)), { gate: lt.gate, finish: lt.finish }, len);
+      const newPb = !!before && ev.best && ev.lap.timeS < before.laps[0].timeS;
+      if (newPb) toast(`New personal best: ${fmtLap(ev.lap.timeS)}`);
       void saveSession();
       alertEvent('finish', { sound: settings.soundAlerts, vibration: settings.vibrationAlerts });
       const delta = ev.deltaS == null ? null : `${ev.deltaS > 0 ? 'plus' : 'minus'} ${Math.abs(ev.deltaS).toFixed(2)}`;
-      novaSay(novaLines.lap(ev.lap.n, fmtLap(ev.lap.timeS).replace(':', ' minutes '), delta, ev.best), 'alert');
+      novaSay(novaLines.lap(ev.lap.n, fmtLap(ev.lap.timeS).replace(':', ' minutes '), delta, ev.best, newPb), 'alert');
     }
   }), [gps.subscribe, settings.soundAlerts, settings.vibrationAlerts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetRun = () => {
-    setSavedId(null); setPoints([]);
+    setSavedId(null); setPoints([]); setSaved(null);
+    void loadPast();
     setLaps([]); setLapStart(null); setLastDelta(null); lapStartWall.current = null;
   };
 
@@ -184,7 +204,7 @@ export default function TrackPage() {
     await saveSession(); // keep the previous session's laps if the line is moved
     const layout: TrackLayout = { start: { lat: s.lat, lon: s.lon, heading, widthM: 30 }, finish: null, savedAt: Date.now() };
     update({ trackLayout: layout });
-    armLayout(layout, { t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy });
+    armLayout(layout, { t: s.t, lat: s.lat, lon: s.lon, speed: s.speed, accuracy: s.accuracy, altitude: s.altitude });
     novaSay(novaLines.trackStart(), 'alert');
     toast('Start/finish line set here');
   };
@@ -193,6 +213,10 @@ export default function TrackPage() {
   const last = laps[laps.length - 1] ?? null;
   const current = lapStartWall.current ? (Date.now() - lapStartWall.current) / 1000 : null;
   const u = settings.speedUnit;
+  const tracks = useMemo(() => groupTracks([...past.filter((x) => x.id !== saved?.id), ...(saved ? [summarizeSession(saved)] : [])]), [past, saved]);
+  const lastLen = useMemo(() => (saved ? lapLength(saved.points, saved.laps[saved.laps.length - 1]) : null), [saved]);
+  const lines = timer.current ? { gate: timer.current.gate, finish: timer.current.finish } : null;
+  const track = lines ? findTrack(tracks, lines, lastLen) : null;
 
   return (
     <div className="track">
@@ -209,7 +233,8 @@ export default function TrackPage() {
 
         <section className="track-laps">
           <div className="track-current num">{fmtLap(current)}</div>
-          <div className="row" style={{ justifyContent: 'center', gap: 18 }}>
+          <div className="row" style={{ justifyContent: 'center', gap: 12 }}>
+            <div className="center"><div className="tile-label">PB</div><div className="num track-sm">{track ? fmtLap(track.laps[0].timeS) : '--'}</div></div>
             <div className="center"><div className="tile-label">Last</div><div className="num track-sm">{fmtLap(last?.timeS ?? null)}</div></div>
             <div className="center"><div className="tile-label">Best</div><div className="num track-sm">{fmtLap(best?.timeS ?? null)}</div></div>
             <div className="center"><div className="tile-label">Delta</div><div className={`num track-sm ${lastDelta == null ? '' : lastDelta <= 0 ? 'quality-good' : 'quality-poor'}`}>{lastDelta == null ? '--' : `${lastDelta > 0 ? '+' : ''}${lastDelta.toFixed(2)}`}</div></div>
@@ -251,7 +276,14 @@ export default function TrackPage() {
             <div className="card-title" style={{ margin: 0 }}>Lap map</div>
             {savedId && <Link className="tiny" to={`/history/track/${savedId}`}>Saved in History</Link>}
           </div>
-          <LapMap key={laps.length} gate={timer.current.gate} finish={timer.current.finish} laps={laps} points={points} unit={u} />
+          <LapMap key={laps.length} gate={timer.current.gate} finish={timer.current.finish} laps={laps} points={points} unit={u} session={saved} tracks={tracks} />
+        </section>
+      )}
+
+      {track && (
+        <section className="card">
+          <div className="row-between"><div className="card-title" style={{ margin: 0 }}>Best {track.finish ? 'runs' : 'laps'} here</div><span className="small muted">{trackLabel(track)}{track.lenM != null && ` · ${fmtTrackLength(track.lenM)}`}</span></div>
+          <BestList rows={lapRows(track.laps, !!track.finish, saved?.id)} />
         </section>
       )}
 
