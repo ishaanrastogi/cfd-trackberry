@@ -87,7 +87,12 @@
 
   --radius: 18px;
   --radius-sm: 12px;
-  --nav-h: 62px;
+  --header-h: 49px;
+  --nav-h: 56px;
+  /* Tab bar including the iPhone home indicator. Like Apple's own tab bars, it sits partly in that area. */
+  --nav-pad: max(0px, calc(var(--safe-b) - 10px));
+  --nav-total: calc(var(--nav-h) + var(--nav-pad));
+  --notice-h: 0px;
   --rail-w: 76px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
@@ -98,7 +103,6 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: var(--bg);
@@ -106,7 +110,6 @@ body {
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   transition: background-color .2s ease, color .2s ease;
@@ -131,31 +134,34 @@ p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- App shell ---------- */
-.app { display: flex; flex-direction: column; height: 100vh; height: -webkit-fill-available; height: 100dvh; }
+/* The page itself scrolls; nothing here may become a scroll box of its own (see hooks/scroll.ts). */
+.app { display: flex; flex-direction: column; min-height: 100vh; min-height: -webkit-fill-available; min-height: 100svh; }
+.app:has(.update-notice) { --notice-h: 45px; }
+html.scroll-locked { overflow: hidden; }
 .app-header {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: calc(8px + var(--safe-t)) 16px 8px;
+  height: calc(var(--header-h) + var(--safe-t));
+  padding: var(--safe-t) 14px 0;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
-.brand-logo { width: 34px; height: 34px; display: block; flex: none; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); min-width: 0; }
-.brand-name { font-weight: 800; font-size: 15px; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-logo { width: 30px; height: 30px; display: block; flex: none; }
+.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); min-width: 0; }
+.brand-name { font-weight: 800; font-size: 14px; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-name span { color: var(--muted); font-weight: 600; }
 .brand-tag { display: none; }
-.app-main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(var(--nav-h) + var(--safe-b) + 12px); }
-.app-main.has-live { overflow: hidden; padding-bottom: calc(var(--nav-h) + var(--safe-b)); }
-.page { padding: 16px; max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: var(--nav-total); }
+.page { width: 100%; padding: 12px 14px; max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .page-title { font-size: 24px; font-weight: 800; }
-.page-sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
-.app-footer { text-align: center; color: var(--dim); font-size: 11px; padding: 18px 16px 8px; }
+.page-sub { color: var(--muted); font-size: 13px; margin-top: 2px; line-height: 1.35; }
+.app-footer { text-align: center; color: var(--dim); font-size: 11px; padding: 8px 16px 4px; }
 
 /* Bottom nav (portrait) / side rail (landscape) */
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-  height: calc(var(--nav-h) + var(--safe-b));
-  padding-bottom: var(--safe-b);
+  height: var(--nav-total);
+  padding-bottom: var(--nav-pad);
   display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -307,9 +313,9 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .more-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 14px; }
 
 /* ---------- Modal ---------- */
-.modal-backdrop { position: fixed; inset: 0; z-index: 100; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; touch-action: none; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .modal {
-  width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow: auto;
+  width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y;
   background: var(--surface); border: 1px solid var(--line); border-radius: 22px 22px 0 0;
   padding: 18px 16px calc(18px + var(--safe-b));
   animation: slideUp .22s ease;
@@ -329,7 +335,8 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 /* ---------- Speedometer ---------- */
 .speedo { position: relative; display: grid; place-items: center; container-type: inline-size; }
 .speedo svg { width: 100%; height: auto; display: block; }
-.speedo-readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+/* The dial is cropped below its open end; the numbers stay centred on the full circle. */
+.speedo-readout { position: absolute; top: 0; left: 0; right: 0; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .speedo-value { font-weight: 800; line-height: 0.9; font-size: 52px; font-size: 25cqw; }
 .speedo-unit { font-size: 11px; font-size: clamp(9px, 4.2cqw, 14px); font-weight: 700; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-top: 6px; }
 .speedo-peak { font-size: 12px; color: var(--dim); margin-top: 6px; }
@@ -338,15 +345,20 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .speedo-stale .speedo-value { color: var(--dim); }
 
 /* ---------- Live page ---------- */
-.live { position: relative; display: flex; flex-direction: column; height: 100%; }
-.live-map { position: relative; flex: 0 0 46%; min-height: 220px; background: var(--surface-2); }
+.live { position: relative; }
+/* First screen: map, speed and trip button, with the closed details row (64px) just showing below. */
+.live-top { display: flex; flex-direction: column; --live-h: calc(var(--header-h) + var(--safe-t) + var(--notice-h) + var(--nav-total) + 64px); min-height: calc(100vh - var(--live-h)); min-height: calc(100svh - var(--live-h)); }
+.live-map { position: relative; flex: 1 0 200px; background: var(--surface-2); }
 .live-map .maplibregl-map, .live-map .map-host { position: absolute; inset: 0; }
-.live-panel { flex: 1; min-height: 0; overflow: auto; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 12px; background: var(--bg); }
+.live-panel { flex: none; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+.live-more { padding: 0 14px 14px; }
 .map-overlay-tl { position: absolute; left: 10px; top: 10px; z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.map-overlay-tr { position: absolute; right: 10px; top: 10px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+/* Buttons run down the right edge and start a second column when the map is too short for all of them. */
+.map-overlay-tr { position: absolute; right: 10px; top: 10px; bottom: 10px; z-index: 6; display: grid; grid-auto-flow: column; justify-content: start; grid-template-rows: repeat(auto-fill, 44px); direction: rtl; gap: 8px; pointer-events: none; }
+.map-overlay-tr > * { direction: ltr; pointer-events: auto; }
 .map-overlay-bl { position: absolute; left: 10px; bottom: 26px; right: 64px; z-index: 5; }
 .map-overlay-br { position: absolute; right: 10px; bottom: 26px; z-index: 5; display: flex; flex-direction: column; gap: 8px; }
-.status-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--overlay); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 11px; font-size: 11px; font-weight: 700; letter-spacing: .03em; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--shadow); }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--overlay); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 11px; white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: .03em; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--shadow); }
 .live-controls { display: flex; gap: 8px; }
 .live-controls .btn { flex: 1; }
 .live-speedo-wrap { display: flex; gap: 14px; align-items: center; }
@@ -366,8 +378,10 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .popover { background: var(--overlay); border: 1px solid var(--line); border-radius: 14px; padding: 10px; min-width: 190px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
 
 /* Full-screen map */
-.live.fullscreen .live-panel { display: none; }
-.live.fullscreen .live-map { flex: 1 1 100%; }
+.live.fullscreen .live-panel, .live.fullscreen .live-more { display: none; }
+.live.fullscreen .live-map { position: fixed; z-index: 35; top: 0; left: 0; right: 0; bottom: var(--nav-total); height: auto; }
+.live.fullscreen .map-overlay-tl, .live.fullscreen .map-overlay-tr { margin-top: var(--safe-t); }
+.live:fullscreen .live-map { left: 0; bottom: 0; }
 
 /* ---------- Performance ---------- */
 .test-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -419,8 +433,8 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 .kv dt { color: var(--dim); }
 .kv dd { margin: 0; text-align: right; font-weight: 600; }
 
-.offline-pill { position: fixed; top: calc(56px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 60; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + var(--safe-b) + 14px); z-index: 120; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); max-width: 90vw; pointer-events: none; }
+.offline-pill { position: fixed; top: calc(var(--header-h) + var(--safe-t) + 8px); left: 50%; transform: translateX(-50%); z-index: 60; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-total) + 14px); z-index: 120; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); max-width: 90vw; pointer-events: none; }
 .update-toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(60px + var(--safe-t)); z-index: 130; display: flex; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line-strong); padding: 8px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); max-width: 94vw; }
 hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
@@ -428,7 +442,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .gmeter svg { display: block; }
 
 /* ---------- Track ---------- */
-.track { min-height: 100%; padding: 14px; display: flex; flex-direction: column; gap: 12px; max-width: 1100px; margin: 0 auto; }
+.track { flex: 1; width: 100%; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; max-width: 1100px; margin: 0 auto; }
 .track-top { display: flex; align-items: center; gap: 10px; }
 .track-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .track-speed { display: flex; justify-content: center; }
@@ -440,11 +454,20 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
 /* ---------- Desktop ---------- */
 @media (min-width: 900px) {
-  .live { flex-direction: row; }
-  .live-map { flex: 1 1 auto; }
-  .live-panel { flex: 0 0 400px; border-left: 1px solid var(--line); padding: 18px; }
+  .live { --panel-w: 400px; }
+  .live-panel { padding: 18px 18px 12px; }
+  .live-more { padding: 0 18px 18px; }
   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   .track-grid { grid-template-columns: 1fr 1.1fr 1fr; align-items: stretch; }
+}
+
+/* Wide screens: the map stays put on the left while speed and details scroll with the page on the right. */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 620px), (orientation: landscape) and (pointer: coarse) {
+  .live { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w, clamp(270px, 40%, 420px)); grid-template-rows: auto 1fr; }
+  .live-top { display: contents; }
+  .live-map { --map-chrome: calc(var(--header-h) + var(--safe-t) + var(--notice-h) + var(--nav-total)); grid-column: 1; grid-row: 1 / 3; align-self: start; position: sticky; top: calc(var(--header-h) + var(--safe-t)); height: calc(100vh - var(--map-chrome)); height: calc(100dvh - var(--map-chrome)); }
+  .live-panel { grid-column: 2; grid-row: 1; border-left: 1px solid var(--line); }
+  .live-more { grid-column: 2; grid-row: 2; border-left: 1px solid var(--line); background: var(--bg); }
 }
 
 /* ---------- Landscape: no header, side navigation rail, split layouts ---------- */
@@ -461,19 +484,22 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   }
   .bottom-nav a { font-size: 10px; }
   .bottom-nav a .nav-ico { width: 48px; height: 30px; }
-  .app-main { padding-left: calc(var(--rail-w) + var(--safe-l)); padding-right: var(--safe-r); padding-bottom: calc(12px + var(--safe-b)); }
-  .app-main.has-live { padding-bottom: 0; }
+  .app-main { padding-left: calc(var(--rail-w) + var(--safe-l)); padding-right: var(--safe-r); padding-bottom: var(--safe-b); }
   .toast { bottom: calc(14px + var(--safe-b)); left: calc(50% + var(--rail-w) / 2); }
 
   /* Live: map on the left, gauge panel on the right */
-  .live { flex-direction: row; }
-  .live-map { flex: 1 1 auto; min-height: 0; }
-  .live-panel { flex: 0 0 clamp(270px, 40%, 420px); border-left: 1px solid var(--line); padding: 10px 12px; gap: 8px; }
+  .live { --panel-w: clamp(270px, 40%, 420px); }
+  .live-map { --map-chrome: var(--notice-h); top: 0; }
+  .live.fullscreen .live-map { height: auto; left: calc(var(--rail-w) + var(--safe-l)); bottom: 0; }
+  .live:fullscreen .live-map { left: 0; }
+  .live-panel { padding: 8px 12px; gap: 8px; }
+  .live-more { padding: 0 12px 12px; }
   .live-speedo-wrap { flex-direction: column; gap: 8px; }
-  .live-speedo-wrap .speedo { width: 100%; max-width: min(200px, 46dvh); }
+  .live-speedo-wrap .speedo { width: 100%; max-width: min(200px, 38dvh); }
   .live-speedo-wrap .tiles { width: 100%; grid-template-columns: repeat(4, 1fr) !important; gap: 6px; }
-  .live-speedo-wrap .tile { padding: 6px 8px; }
-  .live-speedo-wrap .tile-value { font-size: 16px; }
+  .live-speedo-wrap .tile { padding: 5px 6px; }
+  .live-speedo-wrap .tile-value { font-size: 14px; }
+  .live-speedo-wrap .tile-value small { font-size: 9px; margin-left: 2px; }
   .live-speedo-wrap .tile-label { font-size: 9px; letter-spacing: 0.04em; }
   .live-controls .btn-lg { min-height: 48px; font-size: 14px; }
 
@@ -488,7 +514,9 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   /* Track: speed | laps | G side-by-side */
   .track { padding: 10px 14px; gap: 10px; }
   .track-grid { grid-template-columns: 1fr 1.15fr 1fr; align-items: stretch; flex: 1; }
-  .track-speed { align-items: center; }
+  .track-speed { align-items: flex-start; }
+  /* Room for the floating Nova button. */
+  .track-top, .live-panel > .banner { margin-right: 72px; }
   .track-speed .speedo { max-width: min(250px, 58dvh); }
   .track-current { font-size: clamp(36px, 5.5vw, 56px); }
   .track-sm { font-size: 16px; }
@@ -503,7 +531,9 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
 /* Small portrait phones */
 @media (orientation: portrait) and (max-width: 420px) {
-  .live-controls .btn-lg { min-height: 58px; }
+  .live-controls .btn-lg { min-height: 54px; }
+  .live-speedo-wrap .tile-value { font-size: 19px; }
+  .live-speedo-wrap .tile-value small { font-size: 10px; margin-left: 2px; }
 }
 @media (max-width: 360px) {
   .form-grid { grid-template-columns: 1fr; }
@@ -511,7 +541,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 
 /* Short screens (iPhone SE / mini, landscape): tighter map buttons */
 @media (max-height: 720px) {
-  .map-overlay-tr { gap: 6px; top: 8px; right: 8px; }
+  .map-overlay-tr { gap: 6px; top: 8px; right: 8px; bottom: 6px; grid-template-rows: repeat(auto-fill, 40px); }
   .map-overlay-tr .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
   .map-overlay-tr .icon-btn svg { width: 18px; height: 18px; }
 }
@@ -557,7 +587,6 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 }
 .line-summary { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .gate-flag-finish { background: #ef4444; color: #fff; }
-html.picker-open, html.picker-open body { overflow: hidden; }
 .share-long-preview { max-height: 420px; overflow-y: auto; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px; background: #0a0a0b; -webkit-overflow-scrolling: touch; }
 .share-long-preview img { display: block; width: 100%; height: auto; }
 .export-ready { border: 1px solid var(--line-strong, var(--line)); border-radius: 14px; padding: 12px; background: var(--surface-2); }
@@ -717,7 +746,7 @@ button.fusion-pill { cursor: pointer; border: 1px solid var(--line-strong, var(-
 .share-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
 .share-row + .share-row { border-top: 1px solid var(--line); }
 /* Without signal, the offline label sits below the What's new bar instead of on top of it. */
-@media (orientation: portrait) { .app:has(.update-notice) .offline-pill { top: calc(108px + var(--safe-t)); } }
+@media (orientation: portrait) { .app:has(.update-notice) .offline-pill { top: calc(var(--header-h) + 53px + var(--safe-t)); } }
 
 /* ---------- Choosing a car ---------- */
 .car-picks { display: flex; flex-direction: column; gap: 10px; }

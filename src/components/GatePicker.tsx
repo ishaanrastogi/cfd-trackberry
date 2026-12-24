@@ -5,6 +5,7 @@ import type { GeoJSONSource, Map as MLMap } from 'maplibre-gl';
 import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '../services/maplibreSetup';
+import { useScrollLock } from '../hooks/scroll';
 import { useSettings } from '../hooks/settings';
 import { styleUrl, brightenDarkMap } from '../services/mapStyles';
 import { gateFromEdges } from '../utils/laps';
@@ -30,6 +31,7 @@ export function GatePicker({ initial, here, onSave, onClose }: {
   onClose: () => void;
 }) {
   const { settings, maptilerKey, resolvedTheme } = useSettings();
+  useScrollLock();
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [mode, setMode] = useState<Mode>(initial?.finish ? 'sprint' : 'circuit');
@@ -91,8 +93,7 @@ export function GatePicker({ initial, here, onSave, onClose }: {
     // Browser toolbars on phones grow/shrink the viewport: keep the map canvas matched to its box.
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => map.resize()) : null;
     ro?.observe(host.current);
-    document.documentElement.classList.add('picker-open');
-    return () => { ro?.disconnect(); document.documentElement.classList.remove('picker-open'); map.remove(); mapRef.current = null; };
+    return () => { ro?.disconnect(); map.remove(); mapRef.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const firstStyle = useRef(true);

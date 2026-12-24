@@ -100,6 +100,8 @@ export default function LivePage() {
 
   return (
     <div ref={liveRef} className={`live ${fullscreen ? 'fullscreen' : ''}`}>
+      {/* Upright, the map fills whatever the speed and trip button leave free, so both fit on one screen. */}
+      <div className="live-top">
       <section className="live-map" aria-label="Map">
         <LiveMap
           position={position}
@@ -189,6 +191,10 @@ export default function LivePage() {
           )}
         </div>
 
+      </section>
+      </div>
+
+      <section className="live-more" aria-label="GPS and traffic details">
         <details className="more">
           <summary>GPS, smoothing &amp; traffic</summary>
           <div className="more-body">

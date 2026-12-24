@@ -83,7 +83,7 @@ export function Speedometer({ speedMs, peakMs, unit, stale, compact, showPeak = 
   const display = speedMs == null ? '--' : Math.round(shown).toString();
   return (
     <div className={`speedo ${compact ? 'compact' : ''} ${stale ? 'speedo-stale' : ''}`} aria-live="off">
-      <svg viewBox="0 0 200 200" role="img" aria-label={`Speed ${display} ${speedLabel(unit)}`}>
+      <svg viewBox="0 0 200 172" role="img" aria-label={`Speed ${display} ${speedLabel(unit)}`}>
         <defs>
           <linearGradient id="spdg" x1="0" x2="1" y1="0" y2="0">
             <stop offset="0" style={{ stopColor: 'var(--gauge-a)' }} />

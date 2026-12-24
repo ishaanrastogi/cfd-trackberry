@@ -2,8 +2,8 @@ import { useGps, useSignalQuality } from '../hooks/gps';
 import { useSettings } from '../hooks/settings';
 
 const LABEL: Record<string, string> = {
-  idle: 'GPS off', requesting: 'Requesting GPS…', denied: 'GPS denied', unavailable: 'No GPS fix', unsupported: 'GPS unsupported',
-  acquiring: 'Acquiring fix…', active: 'GPS', lost: 'Signal lost',
+  idle: 'GPS off', requesting: 'GPS…', denied: 'GPS denied', unavailable: 'No GPS fix', unsupported: 'GPS unsupported',
+  acquiring: 'Finding GPS', active: 'GPS', lost: 'Signal lost',
 };
 
 export function GpsStatusPill() {

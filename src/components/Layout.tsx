@@ -5,6 +5,7 @@ import { GpsStatusPill } from './GpsStatus';
 import { NovaMicButton, NovaVoice } from './NovaVoice';
 import { CREW, NOVA_VOICE } from '../services/config';
 import { useOnline } from '../hooks/misc';
+import { useScrollPositions } from '../hooks/scroll';
 import { ToastHost } from './ui';
 import { UpdatePrompt } from './UpdatePrompt';
 import { MoveNotice } from './MoveNotice';
@@ -22,11 +23,12 @@ const NAV = [
 export function Layout() {
   const online = useOnline();
   const { pathname } = useLocation();
+  useScrollPositions();
   return (
     <div className="app">
       <header className="app-header">
         <Link to="/live" className="brand" aria-label={`${APP_NAME} home`}>
-          <LogoMark size={34} />
+          <LogoMark size={30} />
           <Wordmark />
         </Link>
         <div className="row" style={{ gap: 8 }}>
@@ -40,12 +42,12 @@ export function Layout() {
       )}
       <MoveNotice />
       <UpdateNotice />
-      <main className={`app-main ${pathname === '/live' ? 'has-live' : ''}`}>
+      <main className="app-main">
         <Outlet />
       </main>
       <nav className="bottom-nav" aria-label="Main navigation">
         {NAV.map(({ to, label, Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : '')}>
+          <NavLink key={to} to={to} onClick={() => { if (pathname === to) window.scrollTo({ top: 0, behavior: 'smooth' }); }} className={({ isActive }) => (isActive ? 'active' : '')}>
             <span className="nav-ico"><Icon /></span>
             <span>{label}</span>
           </NavLink>
