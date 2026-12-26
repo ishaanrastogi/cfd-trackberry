@@ -5,11 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Required for GitHub Pages deployment via Actions.
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# Nothing by default; each job gets only what it needs.
+permissions: {}
 
 # One deployment at a time; don't cancel an in-progress production deploy.
 concurrency:
@@ -19,6 +16,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # No id-token here: this job runs third-party packages, and publishing needs that token.
+    permissions:
+      contents: read
+      pages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -68,6 +69,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

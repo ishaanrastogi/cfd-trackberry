@@ -1,30 +1,30 @@
 import { useCallback, useState } from 'react';
-import { UPDATE_NOTICE } from '../services/config';
+import { SECURITY_NOTICE, UPDATE_NOTICE } from '../services/config';
 import { useNow } from '../hooks/misc';
 import { useTripRecorder } from '../hooks/tripRecorder';
-import { closeNotice, noticeActive } from '../utils/whatsNew';
+import { closeNotice, noticeActive, type UpdateNotice as NoticeText } from '../utils/whatsNew';
 import { IconX } from './Icons';
 import { Modal } from './ui';
 
-/** "What's new" bar. Goes away by itself after a week, or when closed. Hidden while a trip is recording. */
-export function UpdateNotice() {
-  return UPDATE_NOTICE ? <Notice notice={UPDATE_NOTICE} /> : null;
-}
+const NOTICES = [SECURITY_NOTICE, UPDATE_NOTICE].filter((n): n is NoticeText => n !== null);
 
-function Notice({ notice }: { notice: NonNullable<typeof UPDATE_NOTICE> }) {
+/** Security notice, then the "What's new" bar. Each goes away by itself, or when closed. Hidden while a trip is recording. */
+export function UpdateNotice() {
   const rec = useTripRecorder();
   const now = useNow(60_000);
-  const [closed, setClosed] = useState(false);
+  const [, setClosed] = useState(0);
   const [open, setOpen] = useState(false);
   const hide = useCallback(() => setOpen(false), []);
-  if (closed || rec.state === 'recording' || rec.state === 'paused' || !noticeActive(notice, now)) return null;
+  if (rec.state === 'recording' || rec.state === 'paused') return null;
+  const notice = NOTICES.find((n) => noticeActive(n, now));
+  if (!notice) return null;
 
-  const dismiss = () => { closeNotice(notice); setClosed(true); };
+  const dismiss = () => { closeNotice(notice); setOpen(false); setClosed((c) => c + 1); };
   return (
     <>
       <div className="update-notice" role="status">
         <button className="update-notice-open" onClick={() => setOpen(true)}>
-          <span className="update-notice-tag">New</span>
+          <span className="update-notice-tag">{notice.tag ?? 'New'}</span>
           <span className="update-notice-text">{notice.short}</span>
           <span className="update-notice-more">See</span>
         </button>

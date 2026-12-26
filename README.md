@@ -107,6 +107,7 @@ The published site is a passcode screen plus one encrypted file (`assets/app-*.b
 * **Wrong tries:** after 4 wrong passcodes the unlock screen on that device waits 30 minutes, even after a reload (`src/lock/tries.ts`). This stops guessing by hand, not someone who downloads the encrypted file and attacks it on their own computer.
 * **After a change:** each phone asks for the new passcode when it next opens the app online. Trips and runs on the phone are kept. A phone that stays offline keeps its old copy.
 * **Local builds:** put `APP_PASSCODE=...` in `.env.local`. `npm run dev` opens without a passcode.
+* **Only our own scripts run:** the build adds a Content-Security-Policy that allows this site's files and the app's exact code (`build/lockedApp.ts`). A script from another site has to be added there first.
 * **What it doesn't cover:** the source code in this repository. Anyone who can read the repository can build their own unlocked copy.
 
 ## 6. Create the GitHub repository

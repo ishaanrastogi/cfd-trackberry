@@ -6,6 +6,8 @@ export interface UpdateNotice {
   /** Change this for every new announcement: each phone counts its days per id. */
   id: string;
   title: string;
+  /** The small label on the bar. Default: New. */
+  tag?: string;
   /** One line for the bar at the top of the app. */
   short: string;
   items: { title: string; text: string }[];

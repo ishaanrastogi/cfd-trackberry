@@ -1,5 +1,5 @@
 import { db } from './db';
-import type { Modification, PerformanceRun, RunSample, TestDefinition, TrackSession, Trip, TripSample, Vehicle } from '../types';
+import type { AppSettings, Modification, PerformanceRun, RunSample, TestDefinition, TrackSession, Trip, TripSample, Vehicle } from '../types';
 import type { SettingRow } from './db';
 
 export const BACKUP_FORMAT = 'henrys-car-telemetry-backup';
@@ -23,6 +23,32 @@ export interface BackupFile {
   };
 }
 
+/** API keys are like passwords, and backup files get sent around. The phone keeps its own copy. */
+const SECRET_SETTINGS = ['groqKey', 'tomtomKey', 'hereKey', 'maptilerKey'];
+
+export function withoutSecrets(rows: SettingRow[]): SettingRow[] {
+  return rows.map((r) => {
+    if (r.key !== 'app' || !r.value || typeof r.value !== 'object') return r;
+    return { ...r, value: Object.fromEntries(Object.entries(r.value).filter(([k]) => !SECRET_SETTINGS.includes(k))) };
+  });
+}
+
+/**
+ * Settings from a backup file, keeping only known ones of the right type, so a damaged or tampered file can't
+ * break the app. Never takes a traffic proxy from a file: it would send where you are to whoever wrote it.
+ */
+export function safeSettings(value: unknown, defaults: AppSettings): Partial<AppSettings> {
+  if (!value || typeof value !== 'object') return {};
+  const known = defaults as unknown as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(value).filter(([k, v]) => {
+    if (!Object.hasOwn(known, k) || k === 'trafficProxyUrl') return false;
+    const d = known[k];
+    if (Array.isArray(d)) return Array.isArray(v) && v.every((x) => typeof x === 'number');
+    if (d === null) return v === null || typeof v === 'object' || typeof v === 'string';
+    return typeof v === typeof d;
+  })) as Partial<AppSettings>;
+}
+
 export async function createBackup(): Promise<BackupFile> {
   const strip = <T extends { seq?: number }>(rows: T[]) => rows.map(({ seq: _s, ...r }) => r as T);
   return {
@@ -38,7 +64,7 @@ export async function createBackup(): Promise<BackupFile> {
       testDefinitions: await db.testDefinitions.toArray(),
       runs: await db.runs.toArray(),
       runSamples: strip(await db.runSamples.toArray()),
-      settings: await db.settings.toArray(),
+      settings: withoutSecrets(await db.settings.toArray()),
       trackSessions: await db.trackSessions.toArray(),
     },
   };

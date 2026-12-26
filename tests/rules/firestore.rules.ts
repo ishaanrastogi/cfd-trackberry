@@ -87,6 +87,17 @@ describe('joining', () => {
   });
 });
 
+describe('usernames', () => {
+  it('stay reserved while the person is in the crew, and go when they leave', async () => {
+    await denied(deleteDoc(doc(ann, 'usernames', 'ann_1')));
+    await denied(deleteDoc(doc(owner, 'usernames', 'ann_1')));
+    const b = writeBatch(ann);
+    b.delete(doc(ann, 'photos', 'ann')); b.delete(doc(ann, 'usernames', 'ann_1')); b.delete(doc(ann, 'users', 'ann'));
+    await b.commit();
+    await join(bob, 'bob', 'Ann_1', CODE2);
+  });
+});
+
 describe('reading', () => {
   it('is for members only', async () => {
     for (const db of [stranger, anon]) for (const c of ['users', 'results', 'tracks', 'invites', 'usernames']) await denied(getDocs(collection(db, c)));
@@ -125,6 +136,7 @@ describe('results', () => {
     await denied(put({ quality: 'poor' }));
     await denied(put({ slopePct: -3 }));
     await denied(put({ timeS: -1 }));
+    await denied(put({ timeS: 0.8 }));
     await denied(put({ at: 1.5 }));
     await denied(put({ lat: 1, lon: 2 }));
     await denied(put({ board: 'test-street' }, rid('ann', 'test-street')));
