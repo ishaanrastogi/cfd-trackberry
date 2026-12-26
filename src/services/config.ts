@@ -106,6 +106,25 @@ export const BACKGROUND_GAP_FILL = true;
 export const NOVA_CHAT = true;
 
 /**
+ * Security notice in the same bar. Each phone shows it for 24 hours from the first time it opens the update.
+ * It goes before "What's new", which comes back afterwards if it still has days left. Rollback: set to null.
+ */
+export const SECURITY_NOTICE: UpdateNotice | null = {
+  id: '2026-12-security',
+  tag: 'Security',
+  title: 'TrackBerry security update',
+  short: 'We tightened security',
+  days: 1,
+  offerUntil: Date.parse('2027-01-31T23:59:59Z'),
+  items: [
+    { title: 'Your data is untouched', text: 'Trips, runs, laps, personal bests, cars and your account are all still here. You don\'t need to do anything.' },
+    { title: 'Only our own code runs', text: 'The browser now blocks any script that isn\'t part of TrackBerry.' },
+    { title: 'Safer backups', text: 'Backup files no longer include your API keys, and a damaged or tampered file can\'t break your settings.' },
+    { title: 'Keep the crew safe', text: 'Don\'t post the passcode or invite codes in public, and use a password for your account that you don\'t use anywhere else.' },
+  ],
+};
+
+/**
  * "What's new" bar at the top of the app. Each phone shows it for `days` days from the first time it opens the
  * update, or until it is closed. For the next update, change the text and the id. Rollback: set to null.
  */

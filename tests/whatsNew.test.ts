@@ -14,6 +14,13 @@ describe("what's new notice", () => {
     expect(noticeActive(n, T0 + 7 * DAY)).toBe(false);
   });
 
+  it('can show for 24 hours only', () => {
+    const day = { ...n, days: 1 };
+    expect(noticeActive(day, T0)).toBe(true);
+    expect(noticeActive(day, T0 + DAY - 1)).toBe(true);
+    expect(noticeActive(day, T0 + DAY)).toBe(false);
+  });
+
   it('gives a phone that updates later its own full week', () => {
     expect(noticeActive(n, T0 + 10 * DAY)).toBe(true);
     expect(noticeActive(n, T0 + 16 * DAY)).toBe(true);

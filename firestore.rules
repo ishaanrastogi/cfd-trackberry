@@ -27,6 +27,13 @@ service cloud.firestore {
         && (l.size() < 4 || validCar(l[3])) && (l.size() < 5 || validCar(l[4]));
     }
 
+    // Quicker than any road car: a made-up time. Keep these well below what is possible, so a real run is never refused.
+    function minTime(board) {
+      return board == 'test-0-60' ? 1 : board == 'test-0-100' ? 1.5 : board == 'test-0-160' ? 3
+        : board == 'test-60-100' ? 0.5 : board == 'test-80-120' ? 0.5 : board == 'test-100-200' ? 1.5
+        : board == 'test-eighth' ? 3 : board == 'test-quarter' ? 5 : 5;
+    }
+
     // One-time invites. Knowing a code lets you look at that one invite; only the owner can list them.
     match /invites/{code} {
       allow get: if signedIn();
@@ -46,7 +53,9 @@ service cloud.firestore {
       allow get: if signedIn();
       allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == uid()
         && getAfter(/databases/$(database)/documents/users/$(uid())).data.username.lower() == key;
-      allow delete: if signedIn() && (isOwner() || resource.data.uid == uid());
+      // Only together with the profile, so nobody can take the name of someone who is still in the crew.
+      allow delete: if signedIn() && (isOwner() || resource.data.uid == uid())
+        && !existsAfter(/databases/$(database)/documents/users/$(resource.data.uid));
     }
 
     match /users/{id} {
@@ -94,7 +103,7 @@ service cloud.firestore {
         && id == uid() + '_' + request.resource.data.board + '_' + request.resource.data.car.id + '_' + request.resource.data.car.build
         && request.resource.data.username == me().username
         && request.resource.data.closedVenue == true
-        && request.resource.data.timeS is number && request.resource.data.timeS > 0 && request.resource.data.timeS < 7200
+        && request.resource.data.timeS is number && request.resource.data.timeS >= minTime(request.resource.data.board) && request.resource.data.timeS < 7200
         && request.resource.data.at is int && request.resource.data.sharedAt is int
         && request.resource.data.quality in ['good', 'fair']
         && (request.resource.data.uncertaintyS == null || request.resource.data.uncertaintyS is number)

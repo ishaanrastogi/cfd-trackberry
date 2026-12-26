@@ -5,6 +5,30 @@ import { deriveKey, encrypt, normalizePasscode } from '../src/lock/crypto.ts';
 
 const ID = 'virtual:locked-app';
 
+const sha256 = (code: string) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`;
+
+/**
+ * Tells the browser to run only this site's own scripts, so text that sneaks into the page can't run as code.
+ * The page's inline scripts and the decrypted app are allowed by their exact fingerprint.
+ * Connections and pictures stay open to any https address: people can enter their own traffic proxy.
+ */
+export function contentSecurityPolicy(inlineScripts: string[]): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${inlineScripts.map(sha256).join(' ')}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data: https:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' data: blob: https:",
+    "worker-src 'self' blob:",
+    "frame-src 'none'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+  ].join('; ');
+}
+
 /**
  * Publishes the app as one encrypted file that only the passcode opens.
  * Builds src/main.tsx into a single script + stylesheet in memory, encrypts them, and gives the lock screen
@@ -12,6 +36,7 @@ const ID = 'virtual:locked-app';
  */
 export function lockedApp(opts: { passcode: string; base: string; appConfig: InlineConfig }): Plugin {
   let isBuild = false;
+  let appScript = '';
   return {
     name: 'trackberry:locked-app',
     config(_c, { command }) { isBuild = command === 'build'; },
@@ -42,6 +67,7 @@ export function lockedApp(opts: { passcode: string; base: string; appConfig: Inl
         }
       }
       if (!js || !css) this.error('App bundle is incomplete');
+      appScript = js;
 
       const plain = new Uint8Array(gzipSync(JSON.stringify({ js, css }), { level: 9 }));
       const file = await encrypt(await deriveKey(opts.passcode), plain);
@@ -49,6 +75,17 @@ export function lockedApp(opts: { passcode: string; base: string; appConfig: Inl
       const fileName = `assets/app-${hash}.bin`;
       this.emitFile({ type: 'asset', fileName, source: file });
       return `export const payloadUrl = ${JSON.stringify(opts.base + fileName)}; export const startUnlocked = null;`;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        if (!isBuild) return html;
+        if (!appScript) throw new Error('The app must be built before the page that loads it');
+        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+        const policy = contentSecurityPolicy([...inline, appScript]);
+        // Straight after the charset, so it is in force before any script.
+        return html.replace(/<meta charset="UTF-8" \/>/, (tag) => `${tag}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+      },
     },
   };
 }

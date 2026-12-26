@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSettings } from '../hooks/settings';
+import { DEFAULT_SETTINGS, useSettings } from '../hooks/settings';
 import { useCrew } from '../hooks/crew';
 import { useInstallPrompt } from '../hooks/misc';
 import { Banner, Modal, Segmented, Switch, toast } from '../components/ui';
@@ -8,7 +8,7 @@ import { IconChevron, IconHistory, IconUser, IconDownload, IconUpload, IconTrash
 import { LogoMark } from '../components/Logo';
 import { GPS_DISCLAIMER, SAFETY_TEXT, TRACK_TEXT } from '../components/SafetyNotice';
 import { ExportZip } from '../components/ExportZip';
-import { createBackup, deleteAllData, restoreBackup } from '../database/backup';
+import { createBackup, deleteAllData, restoreBackup, safeSettings } from '../database/backup';
 import { db, requestPersistentStorage } from '../database/db';
 import { downloadText, toCsv } from '../utils/csv';
 import { alertEvent } from '../services/alerts';
@@ -53,7 +53,7 @@ export default function SettingsPage() {
       const json = JSON.parse(await f.text());
       const res = await restoreBackup(json, restoreMode);
       const row = await db.settings.get('app');
-      if (row?.value) update({ ...(row.value as object) });
+      if (row?.value) update(safeSettings(row.value, DEFAULT_SETTINGS));
       toast(`Restored ${res.trips} trips and ${res.runs} runs`);
     } catch (e) {
       toast(`Restore failed: ${(e as Error).message}`);
@@ -152,7 +152,7 @@ export default function SettingsPage() {
 
       <div className="card">
         <div className="card-title">Data backup & restore</div>
-        <Banner kind="warn">All data is stored only in this browser (IndexedDB). It can be lost if you clear browser data, uninstall the app, use private browsing, or change devices. Export a backup regularly.</Banner>
+        <Banner kind="warn">All data is stored only in this browser (IndexedDB). It can be lost if you clear browser data, uninstall the app, use private browsing, or change devices. Export a backup regularly. API keys are left out of the file, so keep those somewhere safe yourself.</Banner>
         <div className="col" style={{ marginTop: 12 }}>
           <button className="btn btn-block" onClick={doBackup}><IconDownload /> Export JSON backup</button>
           <div className="row">
@@ -194,6 +194,7 @@ export default function SettingsPage() {
               {CREW && <li>If you join the crew, your username, picture (if you add one), cars and the times you choose to share are stored with Google Firebase, where the crew can see them. Your email is stored there too, only for signing in. Trips, maps and routes are never sent.</li>}
               <li>Map tiles are requested from the map provider for the area you view (this reveals the approximate map area to the provider, as with any web map).</li>
               <li>When traffic is enabled, tile and incident requests for the visible map area are sent to TomTom (or your proxy).</li>
+              <li>If you leave the app during a trip, the two points where the GPS stopped and came back are sent to a public OpenStreetMap routing server to work out the distance.</li>
               <li>API keys you enter are stored only in this browser.</li>
             </ul>
           </div>
