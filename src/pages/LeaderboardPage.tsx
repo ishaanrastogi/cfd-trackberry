@@ -8,10 +8,10 @@ import { CrewAccess } from '../components/CrewAccess';
 import { Footer } from '../components/Layout';
 import { IconCar, IconChevron, IconFlag, IconTrophy, IconUpload } from '../components/Icons';
 import { Banner, EmptyState, Modal, QualityChip, toast } from '../components/ui';
-import { BUILDS, buildLabel, carName, rankResults, testBoard, trackBoard, type Build, type CrewCar, type CrewMember, type CrewTrack, type Ranked } from '../utils/crew';
+import { BUILDS, buildLabel, carName, rankResults, slopeMeasured, testBoard, trackBoard, type Build, type CrewCar, type CrewMember, type CrewTrack, type Ranked } from '../utils/crew';
 import { BUILT_IN_TESTS } from '../utils/performance';
 import { fmtLapTime } from '../utils/laps';
-import { fmtDate, fmtDateTime } from '../utils/format';
+import { fmtDate, fmtDateTime, fmtSlope } from '../utils/format';
 import { fmtTrackLength } from '../utils/trackRecords';
 import { safeLocal, safeSession } from '../utils/safeStorage';
 
@@ -136,7 +136,7 @@ function ResultModal({ r, title, onClose }: { r: Ranked; title: string; onClose:
         <div className="row"><Avatar uid={r.uid} name={r.username} size={56} /><div className="num big">{boardTime(r.board, r.timeS)}{r.uncertaintyS != null && <small> ±{r.uncertaintyS.toFixed(2)}</small>}</div></div>
         <CarLine car={r.car} />
         <div className="row wrap"><QualityChip grade={r.quality} /><span className="chip dim">{fmtDate(r.at)}</span>
-          {r.board.startsWith('test-') && <span className="chip dim">{r.slopePct == null ? 'Slope unknown' : `Slope ${r.slopePct > 0 ? '+' : ''}${r.slopePct.toFixed(1)}%`}</span>}</div>
+          {r.board.startsWith('test-') && <span className="chip dim">{slopeMeasured(r.slopePct) ? `Slope ${fmtSlope(r.slopePct)}` : 'Slope not measured'}</span>}</div>
       </div>
       {(mine || crew.isOwner) && <button className="btn btn-danger btn-block" style={{ marginTop: 16 }} onClick={remove}>Remove from leaderboard</button>}
     </Modal>

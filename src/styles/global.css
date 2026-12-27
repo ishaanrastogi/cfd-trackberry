@@ -683,6 +683,7 @@ button.fusion-pill { cursor: pointer; border: 1px solid var(--line-strong, var(-
 .report-stats svg { width: 22px; height: 22px; color: var(--info); }
 .report-stats b { font-size: 19px; font-weight: 800; white-space: nowrap; }
 .report-stats span { font-size: 11px; color: var(--muted); }
+.report-stats b.not-measured { font-size: 12px; line-height: 23px; color: var(--muted); }
 .report-splits { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
 .report-splits > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); white-space: nowrap; }
 .report-splits b { color: var(--text); }

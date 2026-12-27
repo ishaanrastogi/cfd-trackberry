@@ -4,6 +4,7 @@ import { findTrack, groupTracks, summarizeSession } from '../src/utils/trackReco
 import { gpsGSeries } from '../src/utils/trackTelemetry';
 import { BUILT_IN_TESTS, analyzeRun } from '../src/utils/performance';
 import { retimeRun } from '../src/utils/fusedRun';
+import { fmtSlope } from '../src/utils/format';
 import { destination } from '../src/utils/geo';
 import { db } from '../src/database/db';
 import { bestRuns, getTrackSummaries, renameTrack } from '../src/database/repo';
@@ -57,6 +58,21 @@ describe('run report', () => {
     expect(rep.slopePct).toBeNull();
     expect(heightAt(samples)).toBeNull();
   });
+  it('does not call a road flat when the phone kept repeating one height', () => {
+    const { run, samples } = makeRun('60-100', 2.15, 55, 0.03);
+    const stuck = runReport(run, samples.map((s) => ({ ...s, altitude: 206.90000915527344 })))!;
+    expect(stuck).toMatchObject({ hasHeight: false, heightStuck: true, slopePct: null, heightRangeM: null });
+    expect(stuck.durationS).toBe(run.result.elapsedS);
+    // Moving before the run, then stuck during it.
+    const midway = samples.map((s) => ({ ...s, altitude: s.t < run.result.startT! ? s.altitude : 206.9 }));
+    expect(runReport(run, midway)!.slopePct).toBeNull();
+    // One repeated reading is not a stuck phone.
+    const repeat = samples.map((s, i) => ({ ...s, altitude: samples[i - (i % 2)].altitude }));
+    expect(runReport(run, repeat)).toMatchObject({ hasHeight: true, heightStuck: false });
+  });
+  it('shows slope in whole percent', () => {
+    expect([3.05, -1.4, 0.2, -0.2].map(fmtSlope)).toEqual(['≈ +3%', '≈ −1%', '≈ 0%', '≈ 0%']);
+  });
   it('compares splits with the personal best', () => {
     const a = makeRun('0-100', 3, 0), b = makeRun('0-100', 2.5, 0);
     const rep = withDeltas(runReport(b.run, b.samples)!, runReport(a.run, a.samples));
@@ -100,6 +116,11 @@ describe('lap report and track records', () => {
     expect(items[6].deltaS).toBeCloseTo(5, 5);
     expect(rep.heightRangeM!).toBeGreaterThan(8);
     expect(lapPath(s.points, { startT: T0 - 99_000, endT: T0 })).toBeNull();
+  });
+  it('has no height change for a lap with a stuck height', () => {
+    const s = session('a', [60], 200, T0);
+    s.points.forEach((p) => { p.altitude = 206.9; });
+    expect(lapReport(s.points, s.laps[0], [], false)).toMatchObject({ heightStuck: true, heightRangeM: null, slopePct: null });
   });
   it('keeps one PB per track and layout', () => {
     const groups = groupTracks([
