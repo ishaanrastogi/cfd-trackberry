@@ -5,7 +5,7 @@ import { useCrew } from '../hooks/crew';
 import { useInstallPrompt } from '../hooks/misc';
 import { Banner, Modal, Segmented, Switch, toast } from '../components/ui';
 import { IconChevron, IconHistory, IconUser, IconDownload, IconUpload, IconTrash, IconTraffic } from '../components/Icons';
-import { BrandLogo } from '../components/Logo';
+import { BrandLogo, LogoMark } from '../components/Logo';
 import { GPS_DISCLAIMER, SAFETY_TEXT, TRACK_TEXT } from '../components/SafetyNotice';
 import { ExportZip } from '../components/ExportZip';
 import { createBackup, deleteAllData, restoreBackup, safeSettings } from '../database/backup';
@@ -221,7 +221,7 @@ export default function SettingsPage() {
       <div className="card">
         <div className="card-title">About</div>
         <div>
-          <BrandLogo className="about-logo" />
+          <div className="about-logos"><LogoMark size={56} /><BrandLogo className="about-logo" /></div>
           <div>
             <div style={{ fontWeight: 800 }}>{APP_NAME}</div>
             <div className="small muted">{APP_TAGLINE}</div>
