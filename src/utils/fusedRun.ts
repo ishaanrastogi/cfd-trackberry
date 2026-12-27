@@ -264,3 +264,8 @@ export function timingNote(r: RunResult): string {
   if (r.fusion?.mode === 'interpolated') return 'between GPS points';
   return r.startEstimated || r.endEstimated ? 'includes estimated crossing' : 'sample-based';
 }
+
+/** What measured the run, for the share card. Names the motion sensor only when it helped time the run. */
+export function timingSource(r: RunResult): string {
+  return r.fusion && r.fusion.mode !== 'interpolated' ? 'Phone GPS+IMU Sensor' : 'Phone GPS';
+}
