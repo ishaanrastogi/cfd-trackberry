@@ -6,7 +6,7 @@ import { db } from '../database/db';
 import { getRunSamples } from '../database/repo';
 import { DriveChart } from './Charts';
 import { IconGauge, IconRuler, IconSlope, IconTimer } from './Icons';
-import { fmtDate } from '../utils/format';
+import { fmtDate, fmtSlope } from '../utils/format';
 import { fmtLapTime } from '../utils/laps';
 import { lapPath, lapReport, runReport, withDeltas, type DriveReport } from '../utils/driveReport';
 import { fmtTrackLength, type LapRecord } from '../utils/trackRecords';
@@ -19,16 +19,16 @@ const signed = (x: number, digits = 2) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${
 function Report({ rep, time, speedRange, slope }: { rep: DriveReport; time: { value: string; label: string }; speedRange?: [number, number]; slope: boolean }) {
   const hasDelta = rep.splits.some((g) => g.items.some((s) => s.deltaS != null));
   const third = slope
-    ? { value: rep.slopePct != null ? `${signed(rep.slopePct)}%` : '--', label: 'Slope' }
-    : { value: rep.heightRangeM != null ? `${rep.heightRangeM.toFixed(1)} m` : '--', label: 'Height change' };
+    ? { value: rep.slopePct != null ? fmtSlope(rep.slopePct) : null, label: 'Slope' }
+    : { value: rep.heightRangeM != null ? `${rep.heightRangeM.toFixed(1)} m` : null, label: 'Height change' };
   return (
     <div className="drive-report">
       <DriveChart trace={rep.trace} hasHeight={rep.hasHeight} speedRange={speedRange} />
-      {!rep.hasHeight && <div className="tiny dim">No height data in this recording.</div>}
+      {!rep.hasHeight && <div className="tiny dim">{rep.heightStuck ? 'Your phone kept repeating the same height during this recording, so the height and slope could not be measured. The time is still correct.' : 'No height data in this recording.'}</div>}
       <div className="report-stats">
         <div><IconRuler /><b className="num">{rep.distanceM >= 1000 ? fmtTrackLength(rep.distanceM) : `${rep.distanceM.toFixed(1)} m`}</b><span>Distance</span></div>
         <div>{speedRange ? <IconGauge /> : <IconTimer />}<b className="num">{time.value}</b><span>{time.label}</span></div>
-        <div><IconSlope /><b className="num">{third.value}</b><span>{third.label}</span></div>
+        <div><IconSlope /><b className={third.value ? 'num' : 'not-measured'}>{third.value ?? 'Not measured'}</b><span>{third.label}</span></div>
       </div>
       {slope && rep.slopePct != null && rep.slopePct < -1 && <div className="tiny dim">This was downhill, which makes the time quicker than on flat ground.</div>}
       {rep.splits.map((g) => (

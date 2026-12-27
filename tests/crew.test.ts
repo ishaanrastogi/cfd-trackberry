@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CREW } from '../src/services/config';
 import rules from '../firestore.rules?raw';
-import { BUILDS, carFromForm, cleanInvite, judgeRun, lapQuality, lapsOnTrack, matchCrewTrack, newInviteCode, pickBest, rankResults, resultId, showInvite, usernameProblem, type CrewResult, type CrewTrack } from '../src/utils/crew';
+import { BUILDS, carFromForm, cleanInvite, judgeRun, lapQuality, lapsOnTrack, matchCrewTrack, newInviteCode, pickBest, rankResults, resultId, showInvite, slopeMeasured, usernameProblem, type CrewResult, type CrewTrack } from '../src/utils/crew';
 import type { PerformanceRun, QualityGrade } from '../src/types';
 import type { TrackGroup } from '../src/utils/trackRecords';
 
@@ -28,6 +28,7 @@ describe('ranking', () => {
 describe('what may be ranked', () => {
   it('needs a finished run, decent GPS and no downhill', () => {
     expect(judgeRun(run(5), 0.4)).toMatchObject({ ok: true, entry: { timeS: 5, at: 7, slopePct: 0.4 } });
+    expect([0, null, 0.4, -0.3].map(slopeMeasured)).toEqual([false, false, true, true]); // 0 = shared with a stuck height
     expect(judgeRun(run(5), null)).toMatchObject({ ok: true, entry: { slopePct: null } });
     // Real runs start between two GPS points. The database refuses a fraction of a millisecond.
     expect(judgeRun({ ...run(5), startedAt: 1766500000000.37 }, null)).toMatchObject({ entry: { at: 1766500000000 } });

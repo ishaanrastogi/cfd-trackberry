@@ -35,7 +35,7 @@ export interface CrewResult {
   at: number;
   quality: 'good' | 'fair';
   uncertaintyS: number | null;
-  /** Null when the recording has no height. */
+  /** Null when slope wasn't measured. Older entries can hold exactly 0 instead: see slopeMeasured. */
   slopePct: number | null;
   /** A copy, so a later upgrade doesn't change an old time. */
   car: CrewCar;
@@ -48,6 +48,9 @@ export const trackBoard = (trackId: string) => `track-${trackId}`;
 /** One entry per person, board, car and build: a Stage 2 time never overwrites the Stage 1 time. */
 export const resultId = (r: Pick<CrewResult, 'uid' | 'board' | 'car'>) => `${r.uid}_${r.board}_${r.car.id}_${r.car.build}`;
 export const carName = (c: CrewCar) => `${c.make} ${c.model}`;
+
+/** Times shared before stuck heights were spotted carry a slope of exactly 0, which a real measurement never gives. */
+export const slopeMeasured = (pct: number | null): pct is number => pct != null && pct !== 0;
 
 /** Steeper than this downhill, the hill is doing part of the work. */
 export const MAX_DOWNHILL_PCT = -1;

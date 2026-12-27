@@ -52,3 +52,9 @@ export function headingToCompass(deg: number | null): string {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   return dirs[Math.round(deg / 45) % 8];
 }
+
+/** Slope in whole percent: phone height is too rough for decimals. */
+export function fmtSlope(pct: number): string {
+  const n = Math.round(Math.abs(pct));
+  return `≈ ${n === 0 ? '' : pct > 0 ? '+' : '−'}${n}%`;
+}
