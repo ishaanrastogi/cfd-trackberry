@@ -129,18 +129,18 @@ export const SECURITY_NOTICE: UpdateNotice | null = {
  * update, or until it is closed. For the next update, change the text and the id. Rollback: set to null.
  */
 export const UPDATE_NOTICE: UpdateNotice | null = {
-  id: '2026-12-choose-car',
+  id: '2026-12-share-card',
   title: "What's new in TrackBerry",
-  short: 'Choose your car',
+  short: 'Redesigned share card',
   days: 7,
   offerUntil: Date.parse('2027-01-31T23:59:59Z'),
   items: [
+    { title: 'New share card', text: 'Every test run has a new card with the TrackBerry logo, your car, a speed curve and peak acceleration. Open a run in History to share it or save it as a picture.' },
+    { title: 'Honest slope', text: 'If your phone didn\'t record the height properly, slope now says "Not measured" instead of 0%. Runs you already saved are corrected too.' },
     { title: 'Which car are you driving?', text: 'With two or more cars saved, the app asks before every test and track session. Personal bests are kept for each car.' },
     { title: 'Older runs', text: 'If you have more than one car, open Share my PBs or History › Bests and say which car they were in.' },
     { title: 'Profile picture', text: 'Add one in Settings › Account & crew. The crew sees it next to your times.' },
-    { title: 'Leaderboard', text: 'See who is quickest in every test and on every approved track, with the car and build next to each time.' },
-    { title: 'Join the crew', text: 'Open Leaderboard and enter your invite code. Pick a username, add your car, then choose which PBs to share.' },
-    { title: 'You decide what is shared', text: 'Only times from closed tracks and drag strips. Your trips, maps and routes stay on your phone.' },
+    { title: 'Leaderboard', text: 'Open it, enter your invite code and add your car, then choose which PBs to share. Only times from closed tracks and drag strips.' },
     { title: 'History has moved', text: 'It is now at the top of Settings. Everything you saved is still there, along with run reports and personal bests.' },
   ],
 };
