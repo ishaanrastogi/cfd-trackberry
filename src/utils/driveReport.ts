@@ -26,7 +26,9 @@ export interface DriveReport {
   durationS: number;
   distanceM: number;
   hasHeight: boolean;
-  /** Net rise over distance, in percent. */
+  /** The phone sent a height, but kept repeating the same one, so it says nothing about the road. */
+  heightStuck: boolean;
+  /** Net rise over distance, in percent. Null when it wasn't measured. */
   slopePct: number | null;
   /** Highest minus lowest point (m). */
   heightRangeM: number | null;
@@ -43,6 +45,20 @@ export function heightAt(samples: { t: number; altitude?: number | null }[]): ((
   });
   const at = speedInterpolator(sm);
   return (t) => at(t) ?? (t < sm[0].t ? sm[0].speed : sm[sm.length - 1].speed);
+}
+
+/**
+ * True when the phone repeated one height for more than half of t0–t1. Some phones keep sending the last height
+ * they had while position and speed go on updating. A real reading always moves a little, even on a flat road.
+ */
+export function heightStuck(samples: { t: number; altitude?: number | null }[], t0: number, t1: number): boolean {
+  let longest = 0, since: number | null = null, last: number | null = null;
+  for (const s of samples) {
+    if (typeof s.altitude !== 'number' || !Number.isFinite(s.altitude)) continue;
+    if (since == null || s.altitude !== last) { since = s.t; last = s.altitude; }
+    longest = Math.max(longest, Math.min(s.t, t1) - Math.max(since, t0));
+  }
+  return longest > (t1 - t0) / 2;
 }
 
 /** Acceleration (g) between GPS points, interpolated between the segment midpoints. */
@@ -98,7 +114,8 @@ export function runReport(run: PerformanceRun, samples: RunSample[]): DriveRepor
       return va == null || vb == null || b <= a ? null : (vb - va) / ((b - a) / 1000) / G;
     }
     : gpsAccelAt(samples);
-  const height = heightAt(samples);
+  const stuck = heightStuck(samples, t0, t1);
+  const height = stuck ? null : heightAt(samples);
   const trace = buildTrace(t0, t1, 160, speed, height, accel);
   if (trace.length < 2) return null;
   let integrated = 0;
@@ -132,7 +149,7 @@ export function runReport(run: PerformanceRun, samples: RunSample[]): DriveRepor
       if (sp.length) splits.push({ title: 'Speed reached (km/h)', items: sp });
     }
   }
-  return { trace, durationS, distanceM, ...heightStats(trace, height, t0, t1, distanceM), splits };
+  return { trace, durationS, distanceM, heightStuck: stuck, ...heightStats(trace, height, t0, t1, distanceM), splits };
 }
 
 /** Add the gap to another run of the same test (the personal best) to every split both have. */
@@ -196,7 +213,8 @@ export function lapReport(points: TrackPoint[], lap: LapSpan & { timeS: number }
   if (!path || path.length < 3) return null;
   const inLap = points.filter((p) => p.t >= lap.startT - 3000 && p.t <= lap.endT + 3000);
   const distanceM = path[path.length - 1].d;
-  const height = heightAt(inLap);
+  const stuck = heightStuck(inLap, lap.startT, lap.endT);
+  const height = stuck ? null : heightAt(inLap);
   const n = Math.min(400, Math.max(120, Math.round(lap.timeS * 4)));
   // Average over at least one GPS interval on either side so gaps in the series don't break the line.
   const half = Math.max(250, g.length > 1 ? ((g[g.length - 1].t - g[0].t) / (g.length - 1)) * 0.75 : 250);
@@ -210,7 +228,7 @@ export function lapReport(points: TrackPoint[], lap: LapSpan & { timeS: number }
     items.push({ label: distanceM >= 2000 ? `${d / 1000} km` : `${d} m`, timeS, ...(ref ? { deltaS: timeS - timeAtDistance(ref, (d / distanceM) * refLen) } : {}) });
   }
   items.push({ label: sprint ? 'Full run' : 'Full lap', timeS: lap.timeS, total: true, ...(ref ? { deltaS: lap.timeS - (ref[ref.length - 1].t - ref[0].t) / 1000 } : {}) });
-  return { trace, durationS: lap.timeS, distanceM, ...heightStats(trace, height, lap.startT, lap.endT, distanceM), splits: [{ title: 'Split times by distance', items }] };
+  return { trace, durationS: lap.timeS, distanceM, heightStuck: stuck, ...heightStats(trace, height, lap.startT, lap.endT, distanceM), splits: [{ title: 'Split times by distance', items }] };
 }
 
 /** Axis range with exactly four equal, round steps, so several axes can share the same grid lines. */
