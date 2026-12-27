@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import type { PerformanceRun, SpeedUnit } from '../types';
-import { LogoMark } from './Logo';
+import { TrackBerryLogo } from './Logo';
 import { fmtDate } from '../utils/format';
 import { speedFromKmh, speedLabel } from '../utils/units';
 
@@ -13,7 +13,7 @@ export const ResultCard = forwardRef<HTMLDivElement, Props>(function ResultCard(
   return (
     <div ref={ref} className="result-card">
       <div className="rc-top">
-        <div className="row"><LogoMark size={40} /><div className="rc-brand">CFD <span>TRACKBERRY</span></div></div>
+        <div className="rc-logo"><TrackBerryLogo /></div>
         {isPb && <span className="pb-badge">PERSONAL BEST</span>}
       </div>
       <div className="rc-test">{run.testName}</div>
@@ -26,7 +26,7 @@ export const ResultCard = forwardRef<HTMLDivElement, Props>(function ResultCard(
         <div><div className="l">Distance</div><div className="v num">{r.distanceM != null ? `${r.distanceM.toFixed(0)} m` : '--'}</div></div>
         <div><div className="l">GPS data</div><div className="v">{r.quality.grade.toUpperCase()}{r.startEstimated || r.endEstimated ? ' · est.' : ''}</div></div>
       </div>
-      <div className="rc-foot"><span>Phone GPS · not a certified timing device</span><span>Crazy Fast Driver&apos;s Crew</span></div>
+      <div className="rc-foot"><span>Phone GPS · not a certified timing device</span><span>CFD&apos;s TrackBerry</span></div>
     </div>
   );
 });

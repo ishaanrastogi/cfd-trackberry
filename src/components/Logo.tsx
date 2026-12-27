@@ -7,6 +7,11 @@ export function LogoMark({ size = 32 }: { size?: number }) {
   return <img className="brand-logo" src={LOGO_SRC} width={size} height={size} style={{ width: size, height: size }} alt="CFD CREW logo" decoding="async" />;
 }
 
+/** TRACKBERRY speedometer logo. It has a soft glow, so only use it on dark backgrounds. */
+export function TrackBerryLogo() {
+  return <img src={`${import.meta.env.BASE_URL}trackberry-logo.webp`} width={960} height={287} alt="TRACKBERRY" decoding="async" />;
+}
+
 export function Wordmark() {
   return (
     <div style={{ minWidth: 0 }}>
