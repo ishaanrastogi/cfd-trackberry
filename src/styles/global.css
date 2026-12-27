@@ -196,12 +196,10 @@ html.scroll-locked { overflow: hidden; }
 .tile-value { font-size: 22px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 .tile-value small { font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 3px; }
 .tile-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
-/* Tiles that hold two numbers: the text shrinks with the tile, and the unit drops to a new line as a last resort. */
-.tile.fit, .tile.fit-long { container-type: inline-size; }
-.tile.fit .tile-value, .tile.fit-long .tile-value { white-space: normal; }
-.tile.fit .tile-value { font-size: 16px; font-size: min(22px, 14cqi); }
-.tile.fit-long .tile-value { font-size: 14px; font-size: min(22px, 10cqi); }
-.tile.fit .tile-value small, .tile.fit-long .tile-value small { font-size: min(12px, 0.6em); display: inline-block; }
+/* One text size for every tile in the group. It shrinks with the tiles, so two-number values fit on narrow phones. */
+.tiles.uniform .tile { container-type: inline-size; }
+.tiles.uniform .tile-value { font-size: 16px; font-size: min(22px, 14cqi); white-space: normal; }
+.tiles.uniform .tile-value small { font-size: min(12px, 0.55em); display: inline-block; }
 
 /* ---------- Buttons ---------- */
 .btn {
