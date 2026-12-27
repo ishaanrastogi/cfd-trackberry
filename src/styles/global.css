@@ -196,6 +196,10 @@ html.scroll-locked { overflow: hidden; }
 .tile-value { font-size: 22px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 .tile-value small { font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 3px; }
 .tile-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+/* One text size for every tile in the group. It shrinks with the tiles, so two-number values fit on narrow phones. */
+.tiles.uniform .tile { container-type: inline-size; }
+.tiles.uniform .tile-value { font-size: 16px; font-size: min(22px, 14cqi); white-space: normal; }
+.tiles.uniform .tile-value small { font-size: min(12px, 0.55em); display: inline-block; }
 
 /* ---------- Buttons ---------- */
 .btn {

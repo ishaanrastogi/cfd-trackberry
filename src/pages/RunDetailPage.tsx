@@ -74,6 +74,8 @@ export default function RunDetailPage() {
   const t0 = r.startT ?? samples[0]?.t ?? run.startedAt;
   const chartSamples = samples.map((s) => ({ t: s.t, speed: s.speed }));
   const fmtKmh = (k: number | null) => (k == null ? '--' : `${speedFromKmh(k, u).toFixed(1)}`);
+  // Whole numbers keep both speeds on one line; the exact finish speed is in the trap speed tile.
+  const wholeKmh = (k: number | null) => (k == null ? '--' : `${Math.round(speedFromKmh(k, u))}`);
   const filename = `CFD-Trackberry-${run.testName.replace(/[^\w]+/g, '_')}-${new Date(run.startedAt).toISOString().slice(0, 10)}.png`;
 
   const doShare = async (mode: 'share' | 'save') => {
@@ -108,10 +110,10 @@ export default function RunDetailPage() {
         <RunReport run={run} pb={pb} fallback={<div className="small muted">Not enough GPS samples were saved to chart this run.</div>} />
       </div>
 
-      <div className="tiles">
+      <div className="tiles uniform">
         <Tile label="Elapsed" value={r.elapsedS != null ? r.elapsedS.toFixed(2) : '--'} unit={r.uncertaintyS != null ? `s ±${r.uncertaintyS.toFixed(2)}` : 's'} sub={r.fusion?.mode ? timingNote(r) : r.startEstimated || r.endEstimated ? `${[r.startEstimated && 'start', r.endEstimated && 'finish'].filter(Boolean).join(' & ')} interpolated (est.)` : 'sample timestamps'} />
         <Tile label="Trap speed" value={fmtKmh(r.trapSpeedKmh)} unit={speedLabel(u)} />
-        <Tile label="Start → finish" value={`${fmtKmh(r.startSpeedKmh)} → ${fmtKmh(r.endSpeedKmh)}`} unit={speedLabel(u)} />
+        <Tile label="Start → finish" value={`${wholeKmh(r.startSpeedKmh)} → ${wholeKmh(r.endSpeedKmh)}`} unit={speedLabel(u)} />
         <Tile label="Distance" value={r.distanceM != null ? r.distanceM.toFixed(1) : '--'} unit="m" />
         <Tile label="Peak speed" value={fmtKmh(r.peakSpeedKmh)} unit={speedLabel(u)} />
         <Tile label="Accel avg / peak" value={`${r.avgAccelMs2 != null ? (r.avgAccelMs2 / 9.80665).toFixed(2) : '--'} / ${r.peakAccelMs2 != null ? (r.peakAccelMs2 / 9.80665).toFixed(2) : '--'}`} unit="g" />
