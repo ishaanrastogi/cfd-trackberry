@@ -111,10 +111,10 @@ export default function RunDetailPage() {
       <div className="tiles">
         <Tile label="Elapsed" value={r.elapsedS != null ? r.elapsedS.toFixed(2) : '--'} unit={r.uncertaintyS != null ? `s ±${r.uncertaintyS.toFixed(2)}` : 's'} sub={r.fusion?.mode ? timingNote(r) : r.startEstimated || r.endEstimated ? `${[r.startEstimated && 'start', r.endEstimated && 'finish'].filter(Boolean).join(' & ')} interpolated (est.)` : 'sample timestamps'} />
         <Tile label="Trap speed" value={fmtKmh(r.trapSpeedKmh)} unit={speedLabel(u)} />
-        <Tile label="Start → finish" value={`${fmtKmh(r.startSpeedKmh)} → ${fmtKmh(r.endSpeedKmh)}`} unit={speedLabel(u)} />
+        <Tile className="fit-long" label="Start → finish" value={`${fmtKmh(r.startSpeedKmh)} → ${fmtKmh(r.endSpeedKmh)}`} unit={speedLabel(u)} />
         <Tile label="Distance" value={r.distanceM != null ? r.distanceM.toFixed(1) : '--'} unit="m" />
         <Tile label="Peak speed" value={fmtKmh(r.peakSpeedKmh)} unit={speedLabel(u)} />
-        <Tile label="Accel avg / peak" value={`${r.avgAccelMs2 != null ? (r.avgAccelMs2 / 9.80665).toFixed(2) : '--'} / ${r.peakAccelMs2 != null ? (r.peakAccelMs2 / 9.80665).toFixed(2) : '--'}`} unit="g" />
+        <Tile className="fit" label="Accel avg / peak" value={`${r.avgAccelMs2 != null ? (r.avgAccelMs2 / 9.80665).toFixed(2) : '--'} / ${r.peakAccelMs2 != null ? (r.peakAccelMs2 / 9.80665).toFixed(2) : '--'}`} unit="g" />
       </div>
 
       {r.fusion && (
