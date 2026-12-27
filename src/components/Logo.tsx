@@ -12,10 +12,12 @@ export function TrackBerryLogo() {
   return <img src={`${import.meta.env.BASE_URL}trackberry-logo.webp`} width={960} height={287} alt="TRACKBERRY" decoding="async" />;
 }
 
-export function Wordmark() {
+/** TRACKBERRY logo without the glow, for the app's own light and dark backgrounds. CSS shows the one that fits the theme. */
+export function BrandLogo({ className = '' }: { className?: string }) {
   return (
-    <div style={{ minWidth: 0 }}>
-      <div className="brand-name">CFD <span>TRACKBERRY</span></div>
-    </div>
+    <span className={`flat-logo ${className}`} role="img" aria-label="TRACKBERRY">
+      <img className="on-dark" src={`${import.meta.env.BASE_URL}trackberry-flat-dark.webp`} width={960} height={160} alt="" decoding="async" />
+      <img className="on-light" src={`${import.meta.env.BASE_URL}trackberry-flat-light.webp`} width={960} height={160} alt="" decoding="async" />
+    </span>
   );
 }

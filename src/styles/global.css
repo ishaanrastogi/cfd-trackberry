@@ -148,8 +148,13 @@ html.scroll-locked { overflow: hidden; }
 }
 .brand-logo { width: 30px; height: 30px; display: block; flex: none; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); min-width: 0; }
-.brand-name { font-weight: 800; font-size: 14px; letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand-name span { color: var(--muted); font-weight: 600; }
+.flat-logo { display: block; min-width: 0; }
+.flat-logo img { display: block; width: 100%; height: auto; }
+.flat-logo .on-light, :root[data-theme='light'] .flat-logo .on-dark { display: none; }
+:root[data-theme='light'] .flat-logo .on-light { display: block; }
+.brand { flex: 0 1 190px; }
+.brand .flat-logo { flex: 1 1 auto; }
+.about-logo { width: min(240px, 100%); margin: 4px 0 12px; }
 .brand-tag { display: none; }
 .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: var(--nav-total); }
 .page { width: 100%; padding: 12px 14px; max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }

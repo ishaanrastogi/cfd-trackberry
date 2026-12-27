@@ -1,5 +1,5 @@
 import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
-import { LogoMark, Wordmark, APP_NAME, APP_TAGLINE } from './Logo';
+import { BrandLogo, APP_NAME, APP_TAGLINE } from './Logo';
 import { IconFlag, IconHistory, IconLive, IconSettings, IconTimer, IconTrophy, IconWifiOff } from './Icons';
 import { GpsStatusPill } from './GpsStatus';
 import { NovaMicButton, NovaVoice } from './NovaVoice';
@@ -28,8 +28,7 @@ export function Layout() {
     <div className="app">
       <header className="app-header">
         <Link to="/live" className="brand" aria-label={`${APP_NAME} home`}>
-          <LogoMark size={30} />
-          <Wordmark />
+          <BrandLogo />
         </Link>
         <div className="row" style={{ gap: 8 }}>
           {NOVA_VOICE && <NovaMicButton />}
