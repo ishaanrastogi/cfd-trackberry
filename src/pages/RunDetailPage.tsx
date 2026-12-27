@@ -46,6 +46,8 @@ export default function RunDetailPage() {
   // (iOS Safari rejects navigator.share if slow async work happens first). Rendering twice
   // works around Safari drawing embedded images blank on the first pass.
   const runId = data?.run.id;
+  // The card shows the car and the PB label, so draw it again when either changes.
+  const cardKey = data && [data.run.car?.make, data.run.car?.model, bestRuns(ofCar(data.allRuns, cars, carIdOf(data.run, cars)), data.run.testId)[0]?.id].join('|');
   useEffect(() => {
     pngRef.current = null;
     if (!runId) return;
@@ -59,7 +61,7 @@ export default function RunDetailPage() {
       } catch { /* rendered on demand instead */ }
     }, 400);
     return () => { cancelled = true; window.clearTimeout(t); };
-  }, [runId, settings.speedUnit]);
+  }, [runId, cardKey, settings.speedUnit]);
 
   if (data === undefined) return <div className="page muted">Loading…</div>;
   if (data === null) return <div className="page"><EmptyState icon={<IconFlag />} title="Run not found" action={<Link className="btn" to="/history">Back</Link>} /></div>;
@@ -159,7 +161,7 @@ export default function RunDetailPage() {
         <div className="card">
           <div className="card-title">Share card</div>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <ResultCard ref={cardRef} run={run} isPb={isPb} unit={u} />
+            <ResultCard ref={cardRef} run={run} samples={samples} isPb={isPb} unit={u} />
           </div>
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn btn-primary grow" disabled={busy} onClick={() => doShare('share')}><IconShare /> Share</button>

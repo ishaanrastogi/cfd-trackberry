@@ -408,23 +408,34 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 /* ---------- Result card (shareable — fixed dark design so shared images look the same) ---------- */
 .result-card {
   width: 360px; max-width: 100%; aspect-ratio: 4 / 5; padding: 22px; border-radius: 22px; position: relative; overflow: hidden;
-  background: radial-gradient(120% 80% at 100% 0%, #3a3b3f 0%, #17171a 40%, #0a0a0b 75%);
-  border: 1px solid #2a2a2f; display: flex; flex-direction: column; color: #fff; font-family: var(--font);
+  background: radial-gradient(60% 60% at 108% 22%, rgba(255, 0, 80, .3) 0%, rgba(255, 0, 80, .08) 55%, rgba(255, 0, 80, 0) 100%), linear-gradient(165deg, #1b1a1e 0%, #0d0d0f 45%, #0a0a0b 100%);
+  border: 1px solid #2e2a2e; display: flex; flex-direction: column; color: #fff; font-family: var(--font);
 }
-.result-card::after { content: ''; position: absolute; right: -60px; bottom: -60px; width: 220px; height: 220px; border-radius: 50%; border: 18px solid rgba(214, 216, 221, .07); }
-.result-card .rc-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.result-card .rc-top .pb-badge { flex: none; white-space: nowrap; }
+/* Narrow phones: grow to fit instead of cutting off the bottom line. */
+@media (max-width: 389px) { .result-card { aspect-ratio: auto; } }
+.result-card > * { position: relative; flex: none; }
+/* Slanted light streaks, like the speed lines in the logo. */
+.result-card::before { content: ''; position: absolute; top: 0; right: 0; width: 62%; height: 52%; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .045) 0 10px, rgba(255, 255, 255, 0) 10px 34px); -webkit-mask-image: linear-gradient(to bottom left, #000, transparent 65%); mask-image: linear-gradient(to bottom left, #000, transparent 65%); }
+.result-card .rc-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 30px; }
+.result-card .rc-pb { flex: none; white-space: nowrap; background: #ff0050; color: #fff; font-weight: 800; font-style: italic; font-size: 10px; letter-spacing: .08em; padding: 5px 10px; border-radius: 6px; }
 /* The negative margins cancel the glow around the artwork, so the lettering lines up with the card's edge. */
 .result-card .rc-logo { flex: 1 1 0; min-width: 0; max-width: 200px; }
 .result-card .rc-logo img { display: block; width: 113.2%; max-width: none; height: auto; margin: -7.8% 0 -9.2% -6.8%; }
-.result-card .rc-test { margin-top: 22px; font-size: 13px; font-weight: 800; letter-spacing: .2em; color: #a3adbd; text-transform: uppercase; }
-.result-card .rc-time { font-size: 86px; font-weight: 800; line-height: .95; margin-top: 4px; }
-.result-card .rc-time small { font-size: 26px; color: #a3adbd; margin-left: 4px; }
-.result-card .rc-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
-.result-card .rc-meta .l { font-size: 9px; color: #6e7889; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
-.result-card .rc-meta .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
-.result-card .rc-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; border-top: 1px solid #2a2a2f; padding-top: 12px; font-size: 10px; color: #6e7889; }
-.result-card .rc-foot span:last-child { flex: none; white-space: nowrap; }
+.result-card .rc-test { margin-top: 18px; font-size: 14px; font-weight: 800; font-style: italic; letter-spacing: .14em; color: #ff4d7d; text-transform: uppercase; }
+.result-card .rc-time { font-size: 88px; font-weight: 900; font-style: italic; line-height: .95; margin: 2px 0 0 -4px; }
+.result-card .rc-time small { font-size: 30px; color: #ff0050; margin-left: 6px; }
+.result-card .rc-sub { margin-top: 6px; font-size: 12px; color: #a3adbd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-card .rc-sub b { color: #fff; font-weight: 700; }
+.result-card .rc-curve { flex: 1 1 auto; display: flex; flex-direction: column; margin-top: 8px; }
+.result-card .rc-curve svg { display: block; width: 100%; height: 44px; flex: 1 1 auto; overflow: visible; }
+.result-card .rc-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; font-weight: 700; color: #a3adbd; letter-spacing: 0; }
+.result-card .rc-meta { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px 8px; margin-top: 10px; }
+.result-card .rc-meta .l { font-size: 9px; color: #8b93a1; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; white-space: nowrap; }
+.result-card .rc-meta .v { font-size: 18px; font-weight: 800; margin-top: 1px; white-space: nowrap; }
+.result-card .rc-meta .v small { font-size: 11px; font-weight: 600; color: #a3adbd; margin-left: 3px; letter-spacing: 0; }
+.result-card .rc-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 14px; font-size: 10px; color: #8b93a1; white-space: nowrap; }
+.result-card .rc-foot span:last-child { color: #fff; font-weight: 700; }
+@media (max-width: 340px) { .result-card .rc-meta .v { font-size: 15px; } }
 .pb-badge { background: #e6e7ea; color: #0a0a0b; font-weight: 800; font-size: 10px; letter-spacing: .12em; padding: 4px 8px; border-radius: 6px; }
 
 .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -529,7 +540,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   .track-laps .list { max-height: 90px !important; }
   .track-g { justify-content: center; }
   .track > p { display: none; }
-  .result-card { width: 300px; }
+  .result-card { width: 300px; aspect-ratio: auto; }
 }
 
 /* Small portrait phones */
