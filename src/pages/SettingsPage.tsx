@@ -223,7 +223,13 @@ export default function SettingsPage() {
         <div>
           <div className="about-logos"><LogoMark size={56} /><BrandLogo className="about-logo" /></div>
           <div>
-            <div style={{ fontWeight: 800 }}>{APP_NAME}</div>
+            <div className="about-name">
+              <div style={{ fontWeight: 800 }}>{APP_NAME}</div>
+              <a className="made-by" href="https://solphardlabs.pages.dev/" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d0710" /><path d="M16 3c1 9 4 12 13 13-9 1-12 4-13 13-1-9-4-12-13-13 9-1 12-4 13-13z" fill="#ff6a2b" /></svg>
+                <span>Made by <b>Solphard Labs (Henry)</b></span>
+              </a>
+            </div>
             <div className="small muted">{APP_TAGLINE}</div>
             <div className="tiny dim">Version {APP_VERSION} · Maps: OpenFreeMap / OpenStreetMap contributors{maptilerKey ? ', MapTiler' : ''} · Traffic: TomTom (when configured)</div>
           </div>
