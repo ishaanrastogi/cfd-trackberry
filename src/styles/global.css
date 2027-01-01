@@ -156,6 +156,17 @@ html.scroll-locked { overflow: hidden; }
 .brand .flat-logo { flex: 1 1 auto; }
 .about-logos { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; }
 .about-logo { flex: 0 1 200px; }
+.about-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 3px; }
+.made-by {
+  display: flex; align-items: center; gap: 5px; padding: 4px 6px 4px 4px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2);
+  color: var(--muted); font-size: 10px; line-height: 1.2; text-decoration: none;
+  position: relative;
+}
+/* Finger-sized tap area around the small tile. */
+.made-by::after { content: ''; position: absolute; inset: -6px 0; }
+.made-by svg { width: 18px; height: 18px; flex: none; }
+.made-by b { display: block; color: var(--text); font-weight: 700; }
 .brand-tag { display: none; }
 .app-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-bottom: var(--nav-total); }
 .page { width: 100%; padding: 12px 14px; max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
